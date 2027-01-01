@@ -52,6 +52,8 @@ export class Motions {
     const clips = new Map<string, AnimationClip>()
     const loops = [k.clips.idle ?? 'idle', k.clips.walk ?? 'walk', k.clips.run ?? 'run']
     const take = (clip: AnimationClip, spread: number, loops: boolean) => {
+      // (sizes that are 1 all along: a bone keeps the size it is given, a head of one's own)
+      clip.tracks = clip.tracks.filter((track) => !track.name.endsWith('.scale') || track.values.some((v) => Math.abs(v - 1) > 1e-3))
       for (const track of clip.tracks) {
         if (root && track.name === `${root.name}.position`) pinRootMotion(track.values)
         if (track.name.endsWith('.quaternion')) track.values = steadyTurns(track.times, track.values, spread, loops)

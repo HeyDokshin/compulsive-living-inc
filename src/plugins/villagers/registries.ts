@@ -49,7 +49,6 @@ export function defineRegistries(api: PluginApi) {
       personality: z.string(),
       phrase: z.string(),
       colors: z.record(z.string(), z.string()).default({}),
-      fur: z.string().optional(),
       house: z.record(z.string(), z.string()).default({}),
       building: z.string().optional(),
       favourite: z.object({ of: z.string(), label: z.string() }).optional(),

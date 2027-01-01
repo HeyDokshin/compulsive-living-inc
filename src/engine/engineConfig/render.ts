@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BuildLimitsSchema } from '../models/build'
 import { TREE_LOD_DISTANCE } from '../render/lod'
 
 export const renderConfig = z
@@ -414,6 +415,24 @@ export const renderConfig = z
         fabric: z.boolean().default(true),
         /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
         light: z.boolean().default(false),
+        /**
+         * Skinned characters: how large their pictures and their relief are in memory, a share of the sides they have in the file,
+         * while nobody looks at them closely; whoever one plays has them whole…
+         */
+        pictures: z
+          .object({
+            color: z.number().min(0.25).max(1).default(1).meta({ label: 'characters: pictures', step: 0.25 }),
+            relief: z.number().min(0.25).max(1).default(1).meta({ label: 'characters: relief', step: 0.25 }),
+            /**
+             * …and so does anybody of whom a block takes this many pixels of the picture as it is drawn: a view from the eyes, a photo close by.
+             * Below it only the finest drawing is a little softer, and nobody in a crowd or in a talk is so large on Medium on level ground with the camera as it stands at first. With the camera
+             * tilted low one or two in the foreground are.
+             */
+            wholeFrom: z.number().min(50).max(2000).default(600).meta({ label: 'characters: pictures whole from (px/block)', step: 10 }),
+          })
+          .prefault({}),
+        /** Skinned characters: how far one's own build and face (`model.build`, `model.face`) go from the model's, 1 as it is made. */
+        build: BuildLimitsSchema.prefault({}),
         /** Skinned characters: seconds one animation takes to blend into another… */
         blend: z.number().min(0).max(1).default(0.26).meta({ label: 'animation blend (s)', step: 0.02 }),
         /** …and their gait to catch up with a change of speed. */
@@ -466,9 +485,12 @@ export const renderConfig = z
         fillDark: z.number().min(0).max(6).default(3).meta({ label: 'light on dark fur', step: 0.25 }),
         /** Skinned characters: how dark it is under a foot with the weight on it, out of the sun (0: only the round shade everybody has). */
         footShade: z.number().min(0).max(1).default(0.35).meta({ label: 'shade under the feet', step: 0.05 }),
-        /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp (0: none). */
+        /** …the share of it the full sun takes (the real shadow lies there), and what is left of the round one under both feet on the ground. */
+        footShadeSun: z.number().min(0).max(1).default(0.3).meta({ label: 'shade under the feet: less in the sun', step: 0.05 }),
+        footShadeRound: z.number().min(0).max(1).default(0.4).meta({ label: 'shade under the feet: round one left', step: 0.05 }),
+        /** Skinned characters: their edge on the side of the sun, at any hour, and on the side of a lamp with its highlight on what is glossy (0: none). */
         rimSun: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from the sun', step: 0.05 }),
-        rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim from lamps', step: 0.05 }),
+        rimLamp: z.number().min(0).max(1).default(0.5).meta({ label: 'rim and highlight from lamps', step: 0.05 }),
         /** Skinned characters: how much of the sun behind them shines through their ears (0: none). */
         earGlow: z.number().min(0).max(1).default(0.6).meta({ label: 'sun through ears', step: 0.05 }),
         /** Skinned characters: how much of the snow and the water on them is drawn (0: none)… */
@@ -481,6 +503,8 @@ export const renderConfig = z
             wetOn: z.number().min(0.5).max(600).default(10).meta({ label: 'soaked in (s)', step: 1 }),
             dry: z.number().min(0.5).max(600).default(45).meta({ label: 'dry in (s)', step: 1 }),
             indoors: z.number().min(0.5).max(600).default(6).meta({ label: 'snow melts indoors (s)', step: 0.5 }),
+            /** Of the snow that melts in a room, so much stays on them as water. */
+            melted: z.number().min(0).max(1).default(0.6).meta({ label: 'melted snow left as water', step: 0.05 }),
           })
           .prefault({}),
       })

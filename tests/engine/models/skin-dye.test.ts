@@ -7,6 +7,7 @@ import {
   channelsOf,
   dyed,
   dyedFace,
+  dyedOf,
   dyeKey,
   dyeRules,
   dyeSpot,
@@ -21,7 +22,7 @@ import { kindFinder } from '../../../src/engine/models/skinKinds'
 import { LAYS, type Coat } from '../../../src/engine/models/skinnedTypes'
 import { Registry } from '../../../src/engine/registry/Registry'
 import { disposeView } from '../../../src/engine/render/disposeView'
-import { EntityRenderer } from '../../../src/engine/render/EntityRenderer'
+import { EntityViews } from '../../../src/engine/render/EntityViews'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { createSkinFace } from '../../../src/engine/render/skinFace'
 import { noPictures } from '../../helpers/models'
@@ -53,6 +54,36 @@ describe('a dye', () => {
   it('leaves nearly black what was so in light fur (an outline, a lash) when the fur becomes white, but not the depths of dark hair', () => {
     expect(lightness(dyed(rgbOf('#15110f'), rgbOf('#cda171'), rgbOf('#f6f4ef')))).toBeLessThan(0.35)
     expect(lightness(dyed(rgbOf('#1c0d08'), rgbOf('#4a2414'), rgbOf('#e8d8a0')))).toBeGreaterThan(0.6)
+  })
+})
+
+describe('brows of the picture', () => {
+  const HAIR = '#4a2414'
+  const def = skinnedOf({
+    surfaces: [
+      { color: HAIR, is: 'hair', from: 1.3, to: 1.35, within: 0.2, front: 0.1, dye: 'b' },
+      { color: '#eab49d', is: 'skin' },
+      { color: HAIR, is: 'hair', from: 1, dye: 'h' },
+      { color: '#6c3b18', is: 'hair', from: 1, dye: 'h' },
+    ],
+  })
+  const whole = skinnedOf({ surfaces: def.surfaces!.slice(1) })
+  type At = [x: number, y: number, z: number]
+  const brow: At = [0.1, 1.32, 0.3]
+  const curl: At = [0.3, 1.32, 0.3]
+
+  it('go with the hair to the last bit while nobody dyes them', () => {
+    for (const at of [brow, curl])
+      expect(dyeSpot(def, dyeRules(def, { h: '#e8c878' }), rgbOf('#52290f'), ...at)).toEqual(
+        dyeSpot(whole, dyeRules(whole, { h: '#e8c878' }), rgbOf('#52290f'), ...at),
+      )
+  })
+
+  it('have a colour of their own, and the hair keeps its', () => {
+    const rules = dyeRules(def, { h: '#e8c878', b: '#2060c0' })
+    expect(apart(dyeSpot(def, rules, rgbOf(HAIR), ...brow), rgbOf('#2060c0'))).toBeLessThan(3)
+    expect(dyeSpot(def, rules, rgbOf(HAIR), ...curl)).toEqual(dyeSpot(whole, dyeRules(whole, { h: '#e8c878' }), rgbOf(HAIR), ...curl))
+    expect(dyeSpot(def, dyeRules(def, { b: '#2060c0' }), rgbOf(HAIR), ...curl)).toEqual(rgbOf(HAIR))
   })
 })
 
@@ -196,12 +227,34 @@ describe('the name of a look', () => {
       dyeKey({ t: '#112233' }, undefined, ['t']),
       dyeKey({}, { t: { quality: 'patterned', pattern: 'dots', color: '#112233' } }, ['t']),
       dyeKey({}, { t: { quality: 'patterned', pattern: 'stars', color: '#112233' } }, ['t']),
+      dyeKey({}, { t: { quality: 'patterned', pattern: 'stars', color: '#112233', size: 'small' } }, ['t']),
       dyeKey({}, { t: { quality: 'normal', weave: 'rib', color: '#112233' } }, ['t']),
       dyeKey({}, { t: { quality: 'mythical', color: '#112233' } }, ['t']),
     ]
-    expect(new Set(names).size).toBe(5)
+    expect(new Set(names).size).toBe(names.length)
     // (plain cloth of a colour is that colour)
     expect(dyeKey({}, { t: { quality: 'normal', color: '#112233' } }, ['t'])).toBe(names[0])
+  })
+})
+
+describe('a patch', () => {
+  const HEART = { quality: 'patterned', pattern: 'hearts', color: '#A8323C' } as const
+  const SEWN: Skinned = { ...CAT, patches: { chestPatch: [0.1, 0.8, 0.08] } }
+
+  it('is of the look where the model has a place for it, and only there', () => {
+    expect([dyedOf(CAT), dyedOf(SEWN)]).toEqual([channelsOf(CAT), [...channelsOf(CAT), 'chestPatch']])
+    const clothing = { chestPatch: HEART, backPatch: HEART }
+    expect(dyeRules(SEWN, {}, clothing)).toEqual([{ channel: 'chestPatch', ref: rgbOf('#a8323c'), to: rgbOf('#a8323c'), finish: HEART }])
+    expect(dyeRules(CAT, {}, clothing)).toEqual([])
+    expect(dyeKey({}, clothing, dyedOf(CAT))).toBe('')
+    const other = { chestPatch: { ...HEART, pattern: 'stars' as const } }
+    expect(new Set(['', dyeKey({}, clothing, dyedOf(SEWN)), dyeKey({}, other, dyedOf(SEWN)), dyeKey({ t: '#112233' }, clothing, dyedOf(SEWN))]).size).toBe(4)
+  })
+
+  it('leaves the dyes, the lids and the lips as they were', () => {
+    const rules = dyeRules(SEWN, {}, { chestPatch: HEART })
+    expect(dyeSpot(SEWN, rules, rgbOf('#4060a0'), 0.1, 0.8, 0.1)).toEqual(rgbOf('#4060a0'))
+    expect(dyedFace(SEWN, rules, {})).toEqual(SEWN)
   })
 })
 
@@ -323,6 +376,29 @@ describe('the picture of a dyed one', () => {
     expect(pictureOf(view)).toBe(made[0]!.texture)
   })
 
+  it('is whole for the one who is seen closely, dyed or not, and may be smaller for who only passes by', async () => {
+    const { lib } = library()
+    const close: string[] = []
+    const { load } = lib.skinned as unknown as { load: () => Promise<{ pictures: object }> }
+    const pictures = { hold: () => Promise.resolve(void close.push('asked')), closely: () => (close.push('closely'), () => void close.push('no more')) }
+    Object.assign(lib.skinned, { load: async () => ({ ...(await load()), pictures: { ...noPictures(), ...pictures } }) })
+    for (const dye of [{}, { palette: { s: '#ffffff' } }]) {
+      close.length = 0
+      const passing = lib.skinned.create('t:cat', { dye, passing: true })
+      await shown(passing)
+      expect(new Set(close)).toEqual(new Set(['asked']))
+      close.length = 0
+      const hero = lib.skinned.create('t:cat', { dye })
+      await shown(hero)
+      // (before the pictures are asked for: they are made in the right size at once)
+      expect(close[0]).toBe('closely')
+      disposeView(hero)
+      await vi.waitFor(() => expect(close.at(-1)).toBe('no more'))
+      disposeView(passing)
+      lib.clear()
+    }
+  })
+
   it('comes with an entity’s palette and cloths', () => {
     const asked = (skinned: Skinned) => {
       const { lib } = library(skinned)
@@ -336,7 +412,7 @@ describe('the picture of a dyed one', () => {
         color: '#fff',
         anchor: 'bottom',
       }
-      EntityRenderer.prototype.create.call({ library: lib } as never, spec as never)
+      new EntityViews(lib.uniforms, lib).make(spec as never)
       return create.mock.calls[0]![1]!.dye
     }
     expect(asked(CAT)).toMatchObject({ palette: { s: '#ffffff' }, clothing: { t: { color: '#112233' } } })

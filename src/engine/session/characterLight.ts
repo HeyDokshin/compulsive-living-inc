@@ -1,6 +1,6 @@
 import type { Quality } from './settings'
 
-/** The light on skinned characters, the weather and the wind on them, per quality level: a part of `QUALITY_PRESETS` (each effect has its own knob; 0 switches it off). */
+/** The light on skinned characters, the weather and the wind on them, per quality level: a part of `QUALITY_PRESETS` (each effect has its own knob; 0 switches it off, but for `fillFeet`: the share of the fill light left at the feet, 1 for no falloff). */
 export const CHARACTER_LIGHT: Record<Quality, Record<string, number>> = {
   ultra: {
     'render.characters.rimSun': 0.5,

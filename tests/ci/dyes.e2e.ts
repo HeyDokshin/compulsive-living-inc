@@ -58,6 +58,18 @@ for (const [pack, id, palette] of DYED)
     expect(Math.max(...seen.map((s) => s.changed))).toBeGreaterThan(1000)
   })
 
+test('a mark is drawn on both cheeks in its own colour, and nothing round it', async ({ page }) => {
+  await open(page)
+  const def = skinned('villagers', 'villagers:zefirka')
+  // (the light fur of the face)
+  const fur = def.surfaces!.find((s) => s.is === 'fur')!
+  const seen = await page.evaluate(([def, fur]) => dyes.marked({ ...def, surfaces: [fur] }, fur.color, '#3060d0'), [def, fur] as const)
+  const near = (got: number[], hex: string) => Math.max(...[1, 3, 5].map((i, k) => Math.abs(parseInt(hex.slice(i, i + 2), 16) - got[k]!)))
+  for (const dot of seen.dots) expect(near(dot, '#3060d0'), String(dot)).toBeLessThan(3)
+  expect(near(seen.between, fur.color), String(seen.between)).toBeLessThan(2)
+  expect(seen.black).toBe(0)
+})
+
 test('a picture is the same again after the card has lost its memory', async ({ page }) => {
   await open(page)
   const def = skinned('villagers', 'villagers:zefirka')

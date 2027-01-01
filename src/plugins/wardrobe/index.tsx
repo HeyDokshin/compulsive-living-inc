@@ -6,21 +6,22 @@
  *
  * Choices come from the `wardrobe:options` registry (content/wardrobe/wardrobe.options.json5), so
  * packs can add bodies, colours and things to wear. The look lives in the player's `model` component
- * (`ref`, `palette`, `clothing`, `wear`), so it is saved with the island automatically; the outfits kept and the
+ * (`ref`, `palette`, `clothing`, `wear`, `build`, `face`, `marks`), so it is saved with the island automatically; the outfits kept and the
  * colours mixed are this plugin's own save (`closet.ts`).
  */
 import { definePlugin, registerStrings, signal, t, z, type CameraShot } from '@sdk'
 import english from './atelier.en.json'
 import { ClosetSchema, mixed } from './closet'
-import type { Closet } from './desk'
+import { stockHere, type Closet } from './desk'
 import { wear } from './dress'
 import { Editor } from './editor'
-import { OptionSchema, stockOf, type WardrobeOption } from './options'
+import { OptionSchema, type WardrobeOption } from './options'
 import { mend, outfitOf } from './outfit'
 import type { Part } from './pages'
 import { dressed } from './player'
 import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
 import { setupTrying } from './trying'
+import { halfTurn } from './turn'
 
 registerStrings('en', english)
 
@@ -68,6 +69,10 @@ const Config = z.object({
   stickTurn: z.number().min(10).max(720).default(200).meta({ label: 'stick turn (°/s)', step: 10 }),
   /** Somebody at random has a thing on in this share of the places for one (0…1). */
   things: z.number().min(0).max(1).default(0.35).meta({ label: 'things at random', step: 0.05 }),
+  /** …and something of their own in build and face (each of height, head, girth, eyes, brows, a mark on the face) this often. */
+  own: z.number().min(0).max(1).default(0.15).meta({ label: 'own build and face at random', step: 0.05 }),
+  /** The coat of an animal at random is so far from that of a neighbour of the kind at least (0: the same colour, 1: black and white). */
+  coat: z.number().min(0).max(1).default(0.2).meta({ label: 'coat unlike a neighbour’s', step: 0.05 }),
   /** So many outfits are kept, and so many of the colours mixed last. */
   outfits: z.number().int().min(1).max(24).default(8).meta({ label: 'outfits kept', step: 1 }),
   colors: z.number().int().min(0).max(24).default(6).meta({ label: 'mixed colours remembered', step: 1 }),
@@ -107,20 +112,29 @@ export default definePlugin({
   version: '0.3.0',
   description: 'Ателье: детальный редактор персонажа (новый остров — в студии, потом на C)',
   dependsOn: ['player'],
-  optionalDependsOn: ['faces', 'patterns'],
+  optionalDependsOn: ['faces', 'patterns', 'villagers'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema)
-    const trying = setupTrying(api, () => studio.inside)
+    const trying = setupTrying(api, () => studio)
     const studio = setupStudio(api, cfg.studio, () => trying.evening.value)
 
     const outfits: Closet['outfits'] = signal([])
     const colors: Closet['colors'] = signal([])
-    const closet: Closet = { outfits, colors, max: cfg.outfits, mix: (color) => void (colors.value = mixed(colors.value, color, cfg.colors)) }
+    const closet: Closet = {
+      outfits,
+      colors,
+      get max() {
+        return cfg.outfits
+      },
+      mix: (color) => void (colors.value = mixed(colors.value, color, cfg.colors)),
+    }
     api.save.register({
-      version: 1,
+      version: 2,
       schema: ClosetSchema,
+      // (an outfit had the head of its body, no patches and nothing of its own in build and face, and the patterns were of one size)
+      migrations: { 1: (old) => old },
       save: () => ({ outfits: [...outfits.value], colors: [...colors.value] }),
       load: (d) => {
         outfits.value = d.outfits
@@ -130,9 +144,8 @@ export default definePlugin({
     /** A hero whose body is no longer there (a mod was switched off) would be a shadow: the first there is, in what of his fits it. */
     const settleHero = () => {
       const me = dressed(api)
-      const models = api.registry('models')
-      if (!me?.model || models.get(me.model.ref ?? '')?.skinned) return
-      const mended = mend(outfitOf(me.model), stockOf(api.registry('wardrobe:options').all(), models))
+      if (!me?.model || api.registry('models').get(me.model.ref ?? '')?.skinned) return
+      const mended = mend(outfitOf(me.model), stockHere(api))
       if (!mended) return
       me.model = wear(me.model, mended.outfit)
       api.render.views.refresh(me)
@@ -200,8 +213,11 @@ export default definePlugin({
           trying={trying}
           locks={locks}
           things={cfg.things}
+          own={cfg.own}
+          coat={cfg.coat}
           creating={creating}
           near={near}
+          behind={behind}
           turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)}
           finish={finish}
         />
@@ -219,6 +235,10 @@ export default definePlugin({
     /** The camera is at the head (something of it is being chosen), and how far it has come there (0…1). */
     const near = signal(false)
     let close = 0
+    /** The character shows their back: it is being chosen for. */
+    const behind = signal(false)
+    /** Whether they were turned for that. */
+    let away = false
     let yaw = STUDIO_YAW
     api.events.on('ui:opened', ({ id }) => {
       if (id !== 'wardrobe:editor') return
@@ -228,7 +248,7 @@ export default definePlugin({
       yaw = studio.inside ? STUDIO_YAW : cam.viewYaw
       turn = 0
       shown = close = 0
-      near.value = false
+      near.value = behind.value = away = false
       p.transform.rotY = (yaw * Math.PI) / 180
       take = cam.shot(cfg.blend)
       aside = api.control.hold('wardrobe:editor', { hideHud: true }) // the clock and hints step aside
@@ -262,6 +282,11 @@ export default definePlugin({
         const t = p?.transform
         if (!t) return
         turn -= api.input.look.x * cfg.stickTurn * (Math.PI / 180) * dt
+        if (away !== behind.value) {
+          // (however the player had turned them: the back to the camera, or the face again, by the nearer way)
+          away = behind.value
+          turn = halfTurn(shown, away)
+        }
         shown += (turn - shown) * Math.min(1, dt * 7)
         close += ((near.value ? 1 : 0) - close) * Math.min(1, dt * 5)
         t.rotY = (yaw * Math.PI) / 180 + shown

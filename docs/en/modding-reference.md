@@ -13,6 +13,7 @@ my_mod/
   types.d.ts                  your types, for the editor only
   content/<registry>.json5    data
   content/textures/*.png      textures  → my_mod:<name>
+  content/drawings/*.png      pictures of `drawings` → my_mod:<name>
   content/models/*.vox        MagicaVoxel models → my_mod:<name>
   config/<plugin>.json5       overrides for any plugin's settings
 ```
@@ -61,7 +62,8 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 |---|---|
 | `items` | items |
 | `models`, `rigs`, `prefabs` | models (characters too: a model with `skinned`), moving things made of parts, entity templates |
-| `drawings` | pictures on made things (signs, plates, dials) |
+| `drawings` | pictures on made things (signs, plates, dials), drawn in ink or taken from a PNG |
+| `marks` | what is drawn on characters' faces: a blush, freckles, a heart ([below](#faces-and-builds)) |
 | `blocks`, `textures`, `materials` | blocks and how they look |
 | `sounds`, `particles` | effects |
 | `decor:pieces`, `decor:patterns`, `decor:finishes` | furniture, rare patterns, finishes |
@@ -69,7 +71,7 @@ Type `registries` in the console for the full list, and `registries <name>` for 
 | `kitchen:dishes`, `farm:crops` | cooking and growing |
 | `collection:species` | fish, bugs, fossils, minerals (`zones` of a bug: where it is met more often) |
 | `garden:species`, `nature:trees` | flowers and trees (`places` of a tree: how well it does in each zone of a new island) |
-| `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers. A neighbour's `wear: { hat: 'worn:chef_hat' }` puts things of their own over their model in any outfit, a model by slot; the slot's letter in `colors` (`H` for a hat, see `WEAR`) colours one. It shows where their model has a place for the slot (`skinned.attachment`); what is round the neck (`neck`) comes off on a day with a scarf |
+| `villagers:villagers`, `villagers:personalities`, `villagers:outfits`, `villagers:moods` | villagers. A neighbour's `wear: { hat: 'worn:chef_hat' }` puts things of their own over their model in any outfit, a model by slot; the slot's letter in `colors` (`H` for a hat, see `WEAR`) colours one. It shows where their model has a place for the slot (`skinned.attachment`); what is round the neck (`neck`) comes off on a day with a scarf. The photo a neighbour gives is the drawing `<mod>:photo_<name>`; without one there is a heart in the frame |
 | `villagers:lines`, `villagers:questions`, `villagers:requests` | what they say and ask for |
 | `stories:arcs`, `stories:chapters` | neighbours' stories |
 | `scenes:scripts` | cutscenes. A step may say `role: 'greeting'` or `'farewell'` (heard once when several pieces of news are told together) and `extra: true` (left out when there is a lot to tell); a line with `wide: true` is said over the picture as it is, without the close-up |
@@ -152,11 +154,29 @@ Every shape but `group` takes `tone`, and every one but `group` and `sheet` a pa
 - `dye: 'c'`: the letters a dye colours. Without it, all but metal and glass. In the `palette` of an item or an entity `'own'` instead of a colour keeps the model's.
 - `parts: { door: { at, turn, on, shapes } }`: pieces that move. `at` is the hinge and the shapes are counted **from it**; `turn` is how it stands at rest; `on` hangs it on a part written before it. Turn it with `api.render.views.turn(entity, 'door', x, y, z)` in radians; `turn(entity, null)` puts everything back.
 - `cut: { door: { outline, level, from, to, hinge, open, hole, hollow } }`: the same for a model from a file (`mesh`): a piece is cut out of it along a convex outline (voxels from where it stands; seen from the front, or from above when `level`). `open` is how far it turns, `hole: { deep, wall, floor, glow, sill, mouth }` is what is seen behind it. The game opens pieces named `door…` for whoever goes in, and `lid` of a storage piece. `mesh.shutters: true` says that the last boxes of the mesh are shutters: they shut at night.
-- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
+- `face: 'my_mod:sign'` shows an entry of the `drawings` registry: `{ id, size: [w, h], ink: [{ d: 'M0 0L9 9', fill, line, width, at, turn, scale }, { text, at, size, color, turn }] }`, in pixels, about 12 to a voxel. Instead of the ink, or under it, there can be a picture file: `content/drawings/<name>.png` fills the whole `size` of the drawing `my_mod:<name>`, which needs its entry in `drawings.json5` all the same. An entity's `palette` can swap pictures: `{ 'my_mod:sign': 'my_mod:other' }`. An empty string takes the picture away, and with it every shape that `needs` it: a note comes off a board. In its icon a thing with a picture is turned to whoever looks.
 
 A piece's light at night is `glow: { color, size, x, y, z, flicker }`; `x`, `y`, `z` say where in the thing it is (blocks from the middle of its foot, the front to `+z`; 0, 1, 0 by default).
 
 A piece of furniture (`decor:pieces`) can bring parts to life by itself with `moves: { lantern: { as: 'sway' } }`: `sway` swings in the wind (and hangs still indoors), `fire` licks like a flame, `hour` and `minute` are hands that follow the game's time (`shows`: the hour they are drawn at, `0` by default). Only the pieces nearest to the camera swing (`moving` in the settings of `decor`); clocks always go.
+
+#### Faces and builds
+
+Any character from a file can be built differently without a model of its own, by fields of the entity's `model`:
+
+- `build: { height, head, girth }`: how tall, how large a head, how stout (1: as in the file). Speed, jump and doors stay as they are.
+- `face: { eyes, lashes, browThick, browArch, browTilt, browColor }`: the size of the eyes the game draws, lashes to an eye (0…4), and the brows' thickness, arch, tilt (−1…1, above 0 frowns) and colour (not on everyone, see below).
+- `marks: [{ id: 'core:heart', color: '#e2455c', strength: 0.9, side: 'right' }]`: what is drawn on its cheeks, eight at the most; `side` (`left`, `right`, `both`) says where a mark of one cheek lies, its own left if it does not. The game has `core:blush`, `core:pale` (takes the blush out of the picture), `core:freckles`, `core:mole`, `core:heart`, `core:star`, `core:flower`, `core:stripes` and `core:whiskers`.
+
+Numbers are held within `render.characters.build` of the engine's settings (`F2`); `api.render.models.buildLimits(id)` tells how far one model goes, and `skinned.girth: { least, most }` narrows it where hands or a bag would go into the body sooner than into others'; a mark there is not, or a colour that is none, is left out.
+
+Your own mark is an entry of `marks` (`content/marks.json5`): `{ id: 'my_mod:bolt', on: 'cheek', color: '#f4bd3a', shape: [{ area: [[0, 0.3], [-0.15, 0], [0.1, 0]] }] }`. A shape is `{ dot: [x, y], r: [across, up], turn }`, `{ line: [[x, y], …], wide: [at its start, at its end] }` or `{ area: [[x, y], …], round }`. They are measured by the face: 1 is from its middle to an eye, 0, 0 is the middle of the cheek, `x` goes to the ear and `y` up; `at` moves all of it. `on: 'cheeks'` (the default) draws both, one turned round. `soft` is how far its edge fades, `strength` how much of it there is, and the colour `'skin'` is that of the skin or fur under it. Such a mark (`core:pale`) lies on skin; in fur it would be seen as a patch and is left out, unless the model says `skinned.eyes.pale: true`. `stands` (0…1) is how much darker a mark in its own colour is than what it lies on, or lighter where that is dark: freckles are seen on any skin and in fur. `name` is what the atelier calls it (without one it is not offered there); colours for marks are entries `kind: 'color'`, `channel: 'mark'` of `wardrobe:options`. The game finds the cheek by the eyes and the mouth; where it is wrong on a head of yours, say `skinned.eyes.cheek: [x, y]` in the file's units.
+
+`api.render.models.faceAllows(id)` says what of a model's face can be another: `{ eyes, lashes, brows, marks, pale }`. Do not offer the rest, the game leaves it out. Nobody gets a second pair of brows: others can be had where the game draws them (`skinned.eyes.brow.color`), where the picture has none (`brow.own: true`), and where they are flat and the model says what to paint over them (`brow.under: '#6d4a30'`, the colour round them, dyed with it). Brows modelled on the face would stay as bumps, so they keep their shape; their colour can be another if the model names them in `surfaces` with `dye: 'b'` (undyed, they go with the hair).
+
+A patch can be sewn on the clothes of a character whose model says where: `skinned.patches: { chestPatch: [x, y, half its width], backPatch: […] }` in the file's units, `x` to its own left, on even cloth without fur. The patch is a patterned cloth in the entity's `clothing` under the same name: `clothing: { chestPatch: { quality: 'patterned', color: '#a8323c', pattern: 'hearts' } }`. Any patterned cloth may have `size: 'small' | 'large'`, its pattern smaller or larger than usual (a patch always shows it whole). Colours for patches are entries `kind: 'color'`, `channel: 'patch'` of `wardrobe:options`.
+
+A thing to put on in the atelier is an entry `kind: 'thing'` of `wardrobe:options`: its `slot` (see `WEAR`) and its `model`. A hat that is over all of the top of the head says `covers: true` in its own model: buns and ears with a `tuck` (in `skinned.soft` of their wearer) go under it.
 
 #### Plants
 
@@ -252,11 +272,14 @@ With `// @ts-check` on the first line, editors complete and check the API as you
 | Plants you draw yourself | `leafSheet` (the vertices and normals of a blade of grass, a leaf, a petal), `stalk` (a round stem) |
 | Places and paths | `findPath`, `lineWalkable`, `PlaceFinder`, `PLACE_KINDS`, `islandMap`, `nearDrop`, `ringSearch`, `regrow` (a square plot grown in place), `regrowPlot` (the same for a plot that is not square) |
 | Water | `waterCharacter` (where water is still and where it flows), `waterCharacterSteps` (the same in small steps, to spread over frames), `sampleWaterFlow` (the current's direction and strength at a point) |
-| Finishes | `Dye`, `FinishSchema`, `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette`; `WEAR`: the slots of what a skinned character wears, each with the letter of the palette that colours it |
+| Finishes | `Dye`, `FinishSchema`, `ClothSchema` (a finish of clothes: its pattern can be small or large), `FinishMaterials`, `qualities`, `sameFinish`, `finishBackground`, `dyePalette`; `WEAR`: the slots of what a skinned character wears, each with the letter of the palette that colours it; `PATCHES`: where a patch can be sewn on its clothes, if the model says where that is (`skinned.patches: { chestPatch: [x, y, half its width] }`, the file's units) — the names of its cloth in `clothing`; `colorGap(a, b)`: how far apart two colours look, 0 the same, 1 black and white |
+| Faces | `MOST_LASHES`, `MOST_MARKS`: how many lashes to an eye, how many marks on a face there can be |
 | Faces | `restingEyes()` (a calm face as `api.render.models.eachEyes` takes it) |
 | Drawn patterns | A pattern of the player's own is a grid of `PATTERN_GRID` × `PATTERN_GRID` cells kept in its id (`own:…`): `encodePattern(cells)`, `decodePattern(id)`, `isOwnPattern(id)`; `patternUrl(pattern, color)` is the tile of any pattern as a CSS `url(…)` |
 | Camera | `VIEW_MODES` (`top`, `level`, `eye`), `nextView(mode)`; `api.render.camera.view` reads the view and sets it |
 | Gamepad | `PAD_CONFIRM`, `PAD_BACK` |
+| Glances | `GLANCE_REACH`: nobody glances at anyone further off than so many blocks |
+| Late bodies | `WAITS_FOR_BODY`: a move waits so many seconds for the file of whoever makes it |
 
 ## API
 
@@ -323,9 +346,11 @@ Common hooks: `movement:speed`, `movement:blocked`, `place:blocked`, `world:pick
 | `api.render.models.readyToDissolve(thing)` | makes, in the background, the look with holes that `dissolve(thing, share)` uses; resolves when it can begin without a stutter |
 | `api.render.models.skinned(view).head(turn, up)` | turn a character's head (degrees); `null` lets it go |
 | `api.render.models.skinned(view).slide(on)` / `.tire(share)` | the feet slide along with the body (a skid) / a slouching, tired walk (0…1) |
-| `api.render.models.character(id, { palette?, clothing? })` | a character (a model with `skinned`) as an object, empty until its file is there; `models.skinned(obj)` plays its moves. In a room give it to `views.place`; else call its `update(dt)` each frame and `dispose()` at the end |
+| `api.render.models.character(id, { palette?, clothing?, head?, build?, marks?, face? })` | a character (a model with `skinned`) as an object, empty until its file is there; `models.skinned(obj)` plays its moves. In a room give it to `views.place`; else call its `update(dt)` each frame and `dispose()` at the end |
 | `api.render.models.breadth(model)` | how much room a character takes as it stands (half, blocks): `side` with its arms, `front` before and behind it — `skinned.wide` in its model; the player goes round it that far off |
 | `api.render.models.headsFor(id)` | the characters whose heads this body takes with no seam (`skinned.heads` in its model; both need `skinned.neck`, which `tools/models/neck_ring.mjs` prints): put one on with `model.head`, or `models.character(id, { head })` |
+| `api.render.models.faceAllows(id)` | what of its face can be another: `{ eyes, lashes, brows, marks, pale }`, or null for what is no character ([above](#faces-and-builds)) |
+| `api.render.models.buildLimits(id)` | how far its build and face go: `{ height, head, girth, eyes, browThick, browArch, browTilt }`, each `{ least, most }`; null for what is no character |
 | `api.render.camera.shot(seconds)` | a shot of your own: `target`, `zoom`, `pitch`, `yaw`, `clip`; `indoors: true` cuts away what is near in a room too, `clear` is how far to each side of the focus (blocks) crowns open |
 | `api.render.weather.dryUnder({ x0, z0, x1, z1, top } \| null)` | under a roof of glass: neither snow nor rain on what stands there lower than `top`. One place on the island; the snow on the ground is `snow:cover`'s |
 | `api.services.find('meadow:cover')?.cleared(id, cells \| null)` | no wild grass or flowers in these cells of the island (`x + z · sizeX`), a set under your own name: a bed, boards, anything that lies there and blocks nobody. `null` brings back what grew |
@@ -353,7 +378,7 @@ An insect's model has `insect` instead of `layers`: hulls, tubes, legs and feele
 | `api.render.camera.room({ x0, z0, x1, z1, y0, y1 })` | the room to keep in the picture (world blocks, floor to wall top): a small one fills it and stands still, a big one is followed as far as its edges. Returns the undo. `rooms:kit` calls it for you |
 | `api.interiors.define(id, { backdrop })` | what is behind a closed room: keys `{ t, top, bottom, glow }` by the hour of light (the engine's `interior.backdrop` by default) |
 | `api.interiors.define(id, { zoom })` | how near one comes into the room (never farther out than it fills the picture; by default the engine's `interior.minZoom` … `hallZoom`) |
-| service `cutscene:talk.conversation(window, who, frame?)` | a window that is a talk in close-up; `frame(shot, aspect)` sets the shot yourself (`x y z yaw pitch zoom clip`), for a talk over a desk |
+| service `cutscene:talk.conversation(window, who, frame?, front?, tops?)` | a window that is a talk in close-up, filmed from where both faces are seen; `front`: where a desk looks (degrees), so that nobody is filmed from behind it; `tops(x, z)`: how high what stands on the floor reaches, for the camera to look over; `frame(shot, aspect)` sets the shot yourself (`x y z yaw pitch zoom clip`) |
 | service `characters:pose` | `set(entity, 'seated' \| 'rowing' \| 'seatedWave' \| 'seatedWaveL' \| 'writing' \| null)`; `gaze(entity, point \| null \| undefined)`: what the eyes follow (`null`: nobody; `undefined`: the player when near, as by themselves); `habits(entity, { tempo, moves } \| null)`: what they do more or less than others with nothing to do (`{ tempo: 2, moves: { yawn: 0 } }`: twice as often, and never a yawn). Gestures of someone seated are played from the seat |
 | service `visitors:people.busy(id)` | is this person of the story wanted elsewhere now (told to stay, walking, a scene playing; one who only walks off where the player no longer is, is not) |
 | service `visitors:people.look(id)` | how one of the story looks (a `model`), for `api.ui.portrait` |

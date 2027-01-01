@@ -33,10 +33,10 @@ it('every knob of the light on characters reaches its uniform', () => {
   expect(told).toEqual(values)
 })
 
-it('the shade under the feet is as strong as its knob says', () => {
+it('the shade under the feet is as strong, in the sun and beside the round one, as its knobs say', () => {
   const feet = { strength: 0 }
-  turned({ footShade: 0.21 }, feet)
-  expect(feet.strength).toBe(0.21)
+  turned({ footShade: 0.21, footShadeSun: 0.12, footShadeRound: 0.55 }, feet)
+  expect(feet).toEqual({ strength: 0.21, sunTakes: 0.12, round: 0.55 })
 })
 
 describe('the wind on characters', () => {

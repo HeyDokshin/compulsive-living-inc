@@ -4,7 +4,7 @@
   {
     id: 'player:boy',
     skinned: {
-      eyes: { left: [0.155, 1.3], right: [-0.141, 1.3], size: [0.034, 0.04], front: 0.1, color: '#35190f', lid: '#f4bca0', drawn: true, brow: { over: 0.08, color: '#5a3220' } },
+      eyes: { left: [0.155, 1.3], right: [-0.141, 1.3], cheek: [0.205, 1.212], size: [0.034, 0.04], front: 0.1, color: '#35190f', lid: '#f4bca0', drawn: true, brow: { over: 0.08, color: '#5a3220' } },
       mouth: { at: [0.004, 1.19], wide: 0.05, drawn: true, color: '#8c4436' },
       // where the head comes off, by tools/models/neck_ring.mjs, and whose this body takes
       neck: { z: 0.014, ring: [
@@ -13,6 +13,7 @@
         [0.272, 1.111, -5], [0.272, 1.112, -2], [0.263, 1.111, 2], [0.259, 1.104, 7], [0.266, 1.093, 9], [0.27, 1.082, 2], [0.264, 1.074, -3], [0.251, 1.064, 6],
       ] },
       heads: ['player:maggie', 'player:sailor', 'player:professor', 'player:curly'],
+      patches: { chestPatch: [0.14, 0.84, 0.09], backPatch: [0, 0.8, 0.13] },
       surfaces: [
         { color: '#f4bca0', is: 'skin', dye: 's' }, { color: '#eea389', is: 'skin', dye: 's' }, { color: '#8ab3dc', is: 'wool', to: 1.2, dye: 't' },
         { color: '#6991b9', is: 'wool', to: 1.2, dye: 't' }, { color: '#4a2414', is: 'hair', from: 0.95, dye: 'h' }, { color: '#6c3b18', is: 'cloth', to: 0.75, dye: 'p' },
@@ -62,6 +63,7 @@
         chop: {
           seconds: 0.72,
           hit: 0.5,
+          tool: true,
           keys: [
             { at: 0.3, ease: 'out', crouch: 8, bones: { spine001: [-3, -8, 0], spine002: [-3, -10, 0], spine005: [4, 14, 0], upper_armR: [-71, 5, 51], forearmR: [-18, 0, 5], handR: [-25, -24, 26], upper_armL: [-26, -59, -15], forearmL: [-59, 0, -9] } },
             { at: 0.5, ease: 'in', crouch: 22, bones: { spine: [6, 0, 0], spine001: [10, 4, 0], spine002: [10, 6, 0], spine005: [-14, -6, 0], upper_armR: [-54, -27, 62], forearmR: [-25, 0, -2], handR: [51, -32, 36], upper_armL: [-13, 1, -56], forearmL: [-25, 0, -56] } },
@@ -72,6 +74,7 @@
         dig: {
           seconds: 0.86,
           hit: 0.46,
+          tool: true,
           keys: [
             { at: 0.24, ease: 'out', crouch: 12, bones: { spine001: [4, -14, 0], spine002: [4, -14, 0], spine005: [-4, 22, 0], upper_armR: [-57, 61, -16], forearmR: [-39, 0, 54], handR: [35, -31, 42], upper_armL: [-25, -77, 18], forearmL: [-31, 0, -22] } },
             { at: 0.46, ease: 'in', crouch: 44, bones: { spine: [10, 0, 0], spine001: [20, -14, 0], spine002: [18, -12, 0], spine005: [-24, 20, 0], upper_armR: [-109, 61, 28], forearmR: [-25, 0, 68], handR: [30, -61, 17], upper_armL: [-27, -72, 11], forearmL: [-32, 0, -5] } },
@@ -80,17 +83,17 @@
           ],
         },
         // down on the knees, both hands out, up again
-        pickup: { seconds: 0.66, hit: 0.46, keys: [
+        pickup: { seconds: 0.66, hit: 0.46, tool: true, keys: [
           { at: 0.44, crouch: 48, bones: { spine: [14, 0, 0], spine001: [18, 0, 0], spine002: [16, 0, 0], spine005: [-12, 0, 0], upper_armR: [-72, 0, 12], forearmR: [-8, 0, 0], upper_armL: [-72, 0, -12], forearmL: [-8, 0, 0] } },
           { at: 0.56, crouch: 46, bones: { spine: [13, 0, 0], spine001: [17, 0, 0], spine002: [15, 0, 0], spine005: [-10, 0, 0], upper_armR: [-70, 0, 16], forearmR: [-22, 0, 0], upper_armL: [-70, 0, -16], forearmL: [-22, 0, 0] } },
         ] },
         // the can tipped forward and held a moment
-        water: { seconds: 1, hit: 0.35, keys: [
+        water: { seconds: 1, hit: 0.35, tool: true, keys: [
           { at: 0.35, crouch: 10, bones: { spine001: [8, 0, 0], spine002: [8, 0, 0], upper_armR: [-62, 0, 10], forearmR: [-16, 0, 0], handR: [26, 0, 0], upper_armL: [8, 0, 10] } },
           { at: 0.7, crouch: 10, bones: { spine001: [8, 6, 0], spine002: [8, 6, 0], upper_armR: [-58, 0, 16], forearmR: [-16, 0, 0], handR: [32, 0, 0], upper_armL: [8, 0, 10] } },
         ] },
         // a net, a rod, anything else: up beside the head, not through it
-        swing: { seconds: 0.5, keys: [
+        swing: { seconds: 0.5, tool: true, keys: [
           { at: 0.28, ease: 'out', bones: { spine002: [-6, -12, 0], upper_armR: [-102, -24, -4], forearmR: [-26, 0, 8], handR: [43, 32, 51], upper_armL: [8, 0, 12] } },
           { at: 0.55, ease: 'in', crouch: 14, bones: { spine001: [12, 0, 0], spine002: [8, 14, 0], upper_armR: [-58, 0, 12], forearmR: [-6, 0, 0], upper_armL: [16, 0, 10] } },
         ] },
@@ -101,7 +104,7 @@
           { at: 0.76, crouch: 6, bones: { spine001: [5, 0, 0], spine002: [4, 0, 0], spine005: [-5, 0, 0], upper_armR: [-6, 0, -8], upper_armL: [-6, 0, 8] } },
         ] },
         // a hand behind one's back for a thing, and out in front with it (`hit`: it is in the hand)
-        draw: { seconds: 0.56, hit: 0.4, keys: [
+        draw: { seconds: 0.56, hit: 0.4, tool: true, keys: [
           { at: 0.4, ease: 'out', crouch: 5, bones: { spine001: [2, -8, 0], spine002: [2, -11, 0], spine005: [6, 2, 0], upper_armR: [44, 0, -16], forearmR: [-46, 0, 34], upper_armL: [-12, 0, 4] } },
           { at: 0.72, bones: { spine001: [2, 5, 0], spine002: [1, 6, 0], spine005: [6, -6, 0], upper_armR: [-34, 0, 2], forearmR: [-46, 0, 0], upper_armL: [6, 0, 4] } },
         ] },
@@ -143,6 +146,15 @@
           { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-60, 0, 36], forearmR: [-34, 0, 14], upper_armL: [-60, 0, -36], forearmL: [-34, 0, -14] } },
           { at: 0.66, bones: { upper_armR: [-58, 0, 16], forearmR: [-34, 0, 4], upper_armL: [-58, 0, -16], forearmL: [-34, 0, -4] } },
           { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-60, 0, 36], forearmR: [-34, 0, 14], upper_armL: [-60, 0, -36], forearmL: [-34, 0, -14] } },
+        ] },
+        // …further from the chest, for those whose clothes would come out through their sleeves (`clips` names it)
+        clapOut: { seconds: 1.1, variant: true, upper: true, keys: [
+          { at: 0.18, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+          { at: 0.3, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+          { at: 0.42, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+          { at: 0.54, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+          { at: 0.66, bones: { upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+          { at: 0.78, ease: 'in', meet: true, bones: { upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
         ] },
         present: { seconds: 2.4, keys: [
           { at: 0.08, crouch: 22, bones: { upper_armR: [-30, 0, 4], upper_armL: [-30, 0, -4] } },
@@ -247,7 +259,7 @@
           { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
         ] },
         // at the oars, one stroke: the hands go out in front, low over the knees, and come back to the belly
-        rowing: { seconds: 2, keys: [
+        rowing: { seconds: 2, tool: true, keys: [
           { at: 0, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine: [10, 0, 0], spine001: [16, 0, 0], upper_armR: [-36, 0, 0], forearmR: [-44, 0, 0], upper_armL: [-36, 0, 0], forearmL: [-44, 0, 0] } },
           { at: 0.2, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine: [3, 0, 0], spine001: [4, 0, 0], upper_armR: [-10, 0, 4], forearmR: [-82, 0, 0], upper_armL: [-10, 0, -4], forearmL: [-82, 0, 0] } },
           { at: 0.4, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine: [-5, 0, 0], spine001: [-12, 0, 0], upper_armR: [20, 0, 8], forearmR: [-112, 0, 0], upper_armL: [20, 0, -8], forearmL: [-112, 0, 0] } },
@@ -293,6 +305,14 @@
           { at: 0.42, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine005: [-4, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
           { at: 0.64, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine004: [7, 0, 0], spine005: [10, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
         ] },
+        // …and from over a page: the pen stays on it, and both hands on the desk
+        writingNod: { seconds: 0.8, keys: [
+          { at: 0, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine002: [2, 0, 0], spine005: [0, 0, 0], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 28], handR: [0, 0, 4], upper_armL: [-80, 0, -14], forearmL: [-16, 0, -30] } },
+          { at: 0.2, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine002: [2, 0, 0], spine004: [8, 0, 0], spine005: [12, 0, 0], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 28], handR: [0, 0, 4], upper_armL: [-80, 0, -14], forearmL: [-16, 0, -30] } },
+          { at: 0.42, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine002: [2, 0, 0], spine005: [-4, 0, 0], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 28], handR: [0, 0, 4], upper_armL: [-80, 0, -14], forearmL: [-16, 0, -30] } },
+          { at: 0.64, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine002: [2, 0, 0], spine004: [7, 0, 0], spine005: [12, 0, 0], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 28], handR: [0, 0, 4], upper_armL: [-80, 0, -14], forearmL: [-16, 0, -30] } },
+          { at: 1, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [4, 0, 0], spine002: [2, 0, 0], spine005: [0, 0, 0], upper_armR: [-80, 0, 20], forearmR: [-16, 0, 28], handR: [0, 0, 4], upper_armL: [-80, 0, -14], forearmL: [-16, 0, -30] } },
+        ] },
         seatedCheer: { seconds: 1, keys: [
           { at: 0.3, ease: 'out', bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine002: [-8, 0, 0], spine005: [-10, 0, 0], upper_armR: [-20, 0, -104], forearmR: [0, 0, -4], upper_armL: [-20, 0, 104], forearmL: [0, 0, 12] } },
           { at: 0.52, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine002: [-4, 0, 0], spine005: [-6, 0, 0], upper_armR: [-20, 0, -80], forearmR: [0, 0, -4], upper_armL: [-20, 0, 80], forearmL: [0, 0, 12] } },
@@ -306,11 +326,19 @@
           { at: 0.66, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-58, 0, 16], forearmR: [-34, 0, 4], upper_armL: [-58, 0, -16], forearmL: [-34, 0, -4] } },
           { at: 0.78, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-60, 0, 36], forearmR: [-34, 0, 14], upper_armL: [-60, 0, -36], forearmL: [-34, 0, -14] } },
         ] },
+        seatedClapOut: { seconds: 1.1, variant: true, keys: [
+          { at: 0.18, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+          { at: 0.3, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+          { at: 0.42, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+          { at: 0.54, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+          { at: 0.66, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-74, 0, 16], forearmR: [-8, 0, 4], upper_armL: [-74, 0, -16], forearmL: [-8, 0, -4] } },
+          { at: 0.78, ease: 'in', meet: true, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], upper_armR: [-76, 0, 36], forearmR: [-8, 0, 14], upper_armL: [-76, 0, -36], forearmL: [-8, 0, -14] } },
+        ] },
         seatedSad: { seconds: 1.5, keys: [
           { at: 0.3, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [10, 0, 0], spine002: [8, 0, 0], spine004: [10, 0, 0], spine005: [16, 0, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
           { at: 0.75, bones: { thighL: [-84, 0, 0], shinL: [86, 0, 0], thighR: [-84, 0, 0], shinR: [86, 0, 0], spine001: [11, 0, 0], spine002: [8, 0, 0], spine004: [10, 6, 0], spine005: [18, 6, 0], upper_armR: [-28, 0, 0], forearmR: [-38, 0, 0], upper_armL: [-28, 0, 0], forearmL: [-38, 0, 0] } },
         ] },
-        row: { seconds: 4, keys: [
+        row: { seconds: 4, tool: true, keys: [
           { at: 0.1, bones: { spine001: [14, 0, 0], upper_armR: [-70, 0, 0], upper_armL: [-70, 0, 0] } },
           { at: 0.3, bones: { spine001: [-10, 0, 0], upper_armR: [-30, 0, 0], forearmR: [-50, 0, 0], upper_armL: [-30, 0, 0], forearmL: [-50, 0, 0] } },
           { at: 0.55, bones: { spine001: [14, 0, 0], upper_armR: [-70, 0, 0], upper_armL: [-70, 0, 0] } },
@@ -329,7 +357,10 @@
       [0.147, 1.081, -7], [0.151, 1.08, -11], [0.162, 1.072, -11], [0.173, 1.052, -1], [0.163, 1.025, 9], [0.138, 1.002, 9], [0.126, 0.988, 2], [0.126, 0.979, -1],
     ] },
     heads: ['player:boy', 'player:sailor', 'player:professor', 'player:curly'],
+    patches: { chestPatch: [0, 0.77, 0.09], backPatch: [0, 0.8, 0.14] },
     surfaces: [
+      // (its brows, over the eyes: they are of the hair, or of a colour of their own)
+      { color: '#943b12', is: 'hair', from: 1.283, to: 1.325, within: 0.166, front: 0.1, dye: 'b' },
       { color: '#eab49d', is: 'skin', dye: 's' }, { color: '#dc9780', is: 'skin', to: 1.45, dye: 's' }, { color: '#943b12', is: 'hair', from: 0.95, dye: 'h' },
       { color: '#d9ac95', is: 'wool', from: 0.45, to: 1.05, within: 0.62, dye: 't' }, { color: '#f0e0ca', is: 'wool', from: 0.4, to: 1.1, dye: 't' },
       { color: '#d9bda3', is: 'wool', from: 0.15, to: 0.23 }, { color: '#b49982', is: 'wool', from: 0.15, to: 0.23 }, { color: '#dcbfa2', is: 'wool', from: 0.14, to: 0.26 },
@@ -361,7 +392,10 @@
       [0.172, 1.197, 44], [0.172, 1.18, 42], [0.17, 1.167, 33], [0.167, 1.161, 17], [0.172, 1.155, 0], [0.183, 1.135, -8], [0.183, 1.107, -5], [0.173, 1.091, -1],
     ] },
     heads: ['player:boy', 'player:maggie', 'player:professor', 'player:curly'],
+    patches: { chestPatch: [0.205, 0.82, 0.07], backPatch: [0, 0.73, 0.12] },
     surfaces: [
+      // (its brows, over the eyes: they are of the hair, or of a colour of their own)
+      { color: '#593a23', is: 'hair', from: 1.447, to: 1.515, within: 0.19, front: 0.1, dye: 'b' },
       { color: '#f5b7a2', is: 'skin', from: 0.75, dye: 's' }, { color: '#593a23', is: 'hair', from: 1.05, dye: 'h' }, { color: '#363e51', is: 'wool', from: 1.35, dye: 'a' },
       { color: '#0b0f20', is: 'wool', from: 0.6, to: 1.1, within: 0.14, dye: 't' }, { color: '#848182', is: 'wool', from: 0.55, to: 1.1, within: 0.13, front: 0.05 },
       { color: '#f4e9da', is: 'wool', from: 0.45, to: 1.12, within: 0.36 }, { color: '#0b0f20', is: 'cloth', to: 0.6, dye: 'p' }, { color: '#c08d32', is: 'leather', from: 1, to: 1.3, within: 0.68, dye: 'u' },
@@ -392,7 +426,10 @@
       [0.167, 1.159, 4], [0.183, 1.165, 8], [0.196, 1.167, 3], [0.199, 1.161, -2], [0.185, 1.142, -1], [0.163, 1.117, 7], [0.147, 1.095, 15], [0.14, 1.079, 20],
     ] },
     heads: ['player:boy', 'player:maggie', 'player:sailor', 'player:curly'],
+    patches: { chestPatch: [0.215, 0.78, 0.075], backPatch: [0, 0.8, 0.14] },
     surfaces: [
+      // (its brows, over the eyes: they are of the hair, or of a colour of their own)
+      { color: '#aaaaa8', is: 'hair', from: 1.432, to: 1.502, within: 0.2, front: 0.1, dye: 'b' },
       { color: '#f2b299', is: 'skin', dye: 's' }, { color: '#f39a83', is: 'skin', dye: 's' }, { color: '#aaaaa8', is: 'hair', from: 1.1, dye: 'h' },
       { color: '#c8c8c6', is: 'hair', from: 1.1, dye: 'h' }, { color: '#736e49', is: 'cloth', from: 0.3, to: 1.25, dye: 'u' }, { color: '#57522e', is: 'cloth', from: 0.3, to: 1.2, dye: 'u' },
       { color: '#8b8662', is: 'cloth', from: 0.3, to: 1.2, dye: 'u' }, { color: '#c1893c', is: 'wool', from: 0.4, to: 1.1, dye: 't' }, { color: '#8a6a30', is: 'metal', from: 1.25, to: 1.5 },
@@ -418,11 +455,14 @@
     mouth: { at: [0.002, 1.189], wide: 0.047, drawn: true, color: '#571f12' },
     neck: { z: 0.02, ring: [
       [0.206, 1.103, -8], [0.217, 1.104, -3], [0.229, 1.107, 5], [0.235, 1.116, 2], [0.233, 1.127, -7], [0.232, 1.137, -9], [0.233, 1.144, -4], [0.233, 1.144, 5],
-      [0.23, 1.136, 12], [0.225, 1.125, 10], [0.22, 1.12, 0], [0.217, 1.121, -8], [0.214, 1.124, -7], [0.215, 1.125, -1], [0.221, 1.127, 1], [0.226, 1.133, 2],
+      [0.23, 1.136, 12], [0.225, 1.125, 10], [0.22, 1.13, 0], [0.217, 1.141, -8], [0.214, 1.134, -7], [0.215, 1.125, -1], [0.221, 1.127, 1], [0.226, 1.133, 2],
       [0.228, 1.14, 5], [0.228, 1.147, 7], [0.23, 1.15, -3], [0.233, 1.145, -18], [0.233, 1.129, -15], [0.228, 1.109, 6], [0.216, 1.098, 13], [0.205, 1.099, 1],
     ] },
     heads: ['player:boy', 'player:maggie', 'player:sailor', 'player:professor'],
+    patches: { chestPatch: [-0.01, 0.75, 0.07], backPatch: [0, 0.8, 0.12] },
     surfaces: [
+      // (its brows, over the eyes: they are of the hair, or of a colour of their own)
+      { color: '#401c0f', is: 'hair', from: 1.362, to: 1.416, within: 0.186, front: 0.1, dye: 'b' },
       { color: '#aa6e52', is: 'skin', dye: 's' }, { color: '#401c0f', is: 'hair', from: 1.15, dye: 'h' }, { color: '#7c8c71', is: 'cloth', from: 0.25, to: 1, dye: 'u' },
       { color: '#f1e2c9', is: 'wool', from: 0.65, to: 1.1, dye: 't' }, { color: '#c56e55', is: 'wool', from: 0.75, to: 1.18, dye: 'a' }, { color: '#afc3a9', is: 'leather', to: 0.3, dye: 'o' },
       { color: '#ccd6c1', is: 'leather', to: 0.05, dye: 'o' },
@@ -436,7 +476,7 @@
     ],
     runPace: 1.375, height: 1.42, wide: { side: 0.34, front: 0.27 }, light: 'player:curly_light', clipsFrom: 'player:boy',
       soft: [
-        { bone: 'spine005', from: [0.2, 1.58, -0.07], to: [0.42, 1.74, -0.07], size: [0.22, 0.22, 0.25], mirror: true, thin: false, ramp: 0.5, freq: 3, most: 12 },
+        { bone: 'spine005', from: [0.2, 1.58, -0.07], to: [0.42, 1.74, -0.07], size: [0.22, 0.22, 0.25], mirror: true, thin: false, ramp: 0.5, freq: 3, most: 12, tuck: 0.3 },
         { bone: 'spine003', from: [0.07, 1.0, 0.2], to: [0.07, 0.78, 0.27], size: [0.09, 0.05, 0.06], freq: 2.4, damp: 0.3, most: 22 },
         { bone: 'spine005', from: [0.286, 1.275, -0.024], to: [0.328, 1.276, -0.005], size: [0.044, 0.071, 0.042], mirror: true, most: 0, thin: true },
       ],

@@ -8,6 +8,8 @@ const base: ShotInput = { px: 0, py: 8, pz: 0, nx: 2, ny: 8, nz: 0, viewYaw: 45,
 /** Unit vector from the shot's focus to the camera. */
 const camDir = (yaw: number) => [Math.sin((yaw * Math.PI) / 180), Math.cos((yaw * Math.PI) / 180)] as const
 
+const ways = { sides: [0, 15, -15, 30, -30], aside: 0.8, steeper: 1.2 }
+
 describe('conversation close-up', () => {
   it('looks midway between the two, at the height it is told', () => {
     const s = shotFor(base)
@@ -108,7 +110,7 @@ describe('conversation close-up', () => {
   it('goes where nothing is in the way: straight from the near side, a little round, or from the far one', () => {
     const pick = (hidden: (yaw: number) => number) => {
       const i = { ...base }
-      clearest(i, [0, 15, -15, 30, -30], shotFor, (s) => hidden(angleDiff(s.yaw, 0)), 0.8)
+      clearest(i, ways, [0], shotFor, (s) => hidden(angleDiff(s.yaw, 0)))
       return { flip: i.flip, turn: i.turn }
     }
     expect(pick(() => 0)).toEqual({ flip: false, turn: 0 })

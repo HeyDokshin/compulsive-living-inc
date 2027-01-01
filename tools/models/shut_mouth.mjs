@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { readSkin, writeSkin } from './skin_glb.mjs'
-import { closeHoles, dropBacks, dropHidden, smoothOver } from './hollow.mjs'
+import { shutMouth } from './hollow.mjs'
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { by: { type: 'string' }, lip: { type: 'boolean', default: false } } })
 const by = values.by ? readSkin(readFileSync(values.by)) : undefined
@@ -19,10 +19,8 @@ for (const arg of positionals) {
     throw new Error('usage: node tools/models/shut_mouth.mjs [--by=full.glb] [--lip] file.glb,x,y,rx,ry[,deep] …')
   const file = readFileSync(path)
   const skin = readSkin(file)
-  const mark = { x, y, rx, ry, deep }
-  if (values.lip) console.log(path, dropHidden(skin, mark), 'triangles under the lip gone')
-  const laid = smoothOver(skin, mark, by)
-  const [gone, added] = deep === undefined ? [dropBacks(skin, mark), closeHoles(skin, mark)] : [0, 0]
+  const { hidden, laid, gone, added } = shutMouth(skin, { x, y, rx, ry, deep }, { by, lip: values.lip })
+  if (values.lip) console.log(path, hidden, 'triangles under the lip gone')
   console.log(path, laid, 'corners laid,', gone, 'triangles of the inside gone,', added, 'added over holes')
   writeFileSync(path, writeSkin(file, skin))
 }

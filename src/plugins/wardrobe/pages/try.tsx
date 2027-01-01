@@ -40,13 +40,13 @@ export function Try({ desk, onNear }: { desk: Desk; onNear: (near: boolean) => v
           {t('Помахать')}
         </ui.Button>
       </div>
-      {trying.lit && (
+      {trying.light && (
         <>
           <h3>{t('Свет')}</h3>
           {row(
             'Свет',
             [
-              ['day', 'Днём'],
+              ['day', trying.light === 'studio' ? 'Днём' : 'Как сейчас'],
               ['evening', 'Вечером'],
             ],
             trying.evening.value ? 'evening' : 'day',

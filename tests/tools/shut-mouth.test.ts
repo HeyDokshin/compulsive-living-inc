@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closeHoles, dropBacks, smoothOver } from '../../tools/models/hollow.mjs'
+import { closeHoles, dropBacks, shutMouth, smoothOver } from '../../tools/models/hollow.mjs'
 import { placesOf } from '../../tools/models/texels.mjs'
 
 describe('an open mouth of a model shut', () => {
@@ -100,6 +100,44 @@ describe('an open mouth of a model shut', () => {
     // (a scrap from inside on the first side of the hole, facing front)
     skin.index.push(3, 4, 2)
     expect(closeHoles(skin as never, mark)).toBe(1)
+  })
+})
+
+describe('a mouth shut whole', () => {
+  /** A square of twelve by twelve over the front, with a hole in the middle and, behind it, a scrap of the inside facing back. */
+  const face = () => {
+    const position: number[] = []
+    const index: number[] = []
+    for (let y = 0; y < 13; y++) for (let x = 0; x < 13; x++) position.push((x - 6) / 20, (y - 6) / 20, 1)
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < 12; x++) {
+        const a = y * 13 + x
+        if (x !== 6 || y !== 6) index.push(a, a + 1, a + 14)
+        index.push(a, a + 14, a + 13)
+      }
+    const inside = position.length / 3
+    position.push(0.02, 0.02, 0.98, 0.04, 0.02, 0.98, 0.02, 0.04, 0.98)
+    index.push(inside, inside + 2, inside + 1)
+    const every = (each: readonly number[]) => position.filter((_, i) => i % 3 === 0).flatMap(() => each)
+    return { position, normal: every([0, 0, 1]), uv: every([0, 0]), joints: every([0, 0, 0, 0]), weights: every([1, 0, 0, 0]), index }
+  }
+  const mark = { x: 0.03, y: 0.02, rx: 0.15, ry: 0.15 }
+
+  it('loses its inside and the tears at its corners', () => {
+    const skin = face()
+    const was = skin.index.length
+    const { gone, added } = shutMouth(skin as never, mark)
+    expect([gone, added]).toEqual([1, 1])
+    expect(skin.index).toHaveLength(was)
+  })
+
+  it('a groove has no inside: with `deep` the triangles stay the same', () => {
+    const skin = face()
+    const was = [...skin.index]
+    const { laid, gone, added } = shutMouth(skin as never, { ...mark, deep: 0.05 })
+    expect([gone, added]).toEqual([0, 0])
+    expect(laid).toBeGreaterThan(0)
+    expect(skin.index).toEqual(was)
   })
 })
 

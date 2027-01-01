@@ -2,6 +2,20 @@
 
 import { PARTS, places } from './seams.mjs'
 
+/**
+ * A mouth modelled open is closed: the skin laid level, what is left of its inside taken away, the tears at its corners
+ * closed. A groove (`mark.deep`) has no inside: there no triangle goes and none comes.
+ * @param {import('./seams.mjs').Skin} skin changed in place
+ * @param {import('./texels.mjs').Mark & { deep?: number }} mark
+ * @param {{ by?: import('./seams.mjs').Skin, lip?: boolean }} how `by`: as in `smoothOver`; `lip`: what a lip hides goes first
+ */
+export function shutMouth(skin, mark, { by, lip = false } = {}) {
+  const hidden = lip ? dropHidden(skin, mark) : 0
+  const laid = smoothOver(skin, mark, by)
+  const [gone, added] = mark.deep === undefined ? [dropBacks(skin, mark), closeHoles(skin, mark)] : [0, 0]
+  return { hidden, laid, gone, added }
+}
+
 /** How far out of the ellipse (its radii) the skin that tells the form begins and ends. */
 const RIM = [1.05, 1.7]
 /** Corners this far under the skin round the ellipse (the file's units) belong to its hollow, if `deep` does not say; further ones are the back of the head. */
@@ -19,8 +33,8 @@ const EDGE = 0.8
 export function smoothOver(skin, mark, by = skin) {
   const { position, normal } = skin
   const { deep = DEEP } = mark
-  const at = (/** @type {number} */ i, { position } = by) => {
-    const [x, y, z] = [position[i * 3] ?? 0, position[i * 3 + 1] ?? 0, position[i * 3 + 2] ?? 0]
+  const at = (/** @type {number} */ i, of = by) => {
+    const [x, y, z] = [of.position[i * 3] ?? 0, of.position[i * 3 + 1] ?? 0, of.position[i * 3 + 2] ?? 0]
     const [u, v] = [(x - mark.x) / mark.rx, (y - mark.y) / mark.ry]
     return { u, v, z, r: Math.hypot(u, v) }
   }

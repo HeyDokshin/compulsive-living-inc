@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
+import { facesOf, type Made } from '../../src/engine/models/made'
 import { EFIM_LOOK } from '../../src/plugins/lighthouse/efim'
 import { Config as Onboarding } from '../../src/plugins/onboarding/config'
 import { Config as Shop } from '../../src/plugins/shop'
@@ -26,6 +27,7 @@ interface Model {
   palette?: Record<string, string>
   sdf?: object
   layers?: object
+  made?: { shapes: Made['shapes'] }
 }
 const models = entries<Model>('models')
 const characters = new Map(models.flatMap((m) => (m.skinned ? [[m.id, m.skinned] as const] : [])))
@@ -39,6 +41,14 @@ interface Drawn {
 interface Prefab {
   id: string
   components: { model?: { shape?: string; ref?: string }; biped?: object }
+}
+
+/** The object of the source that has what stands at `index` in it, from brace to brace. */
+function around(text: string, index: number): string {
+  let [from, to] = [index, index]
+  for (let deep = 0; from > 0 && (text[from] !== '{' || deep-- > 0); from--) if (text[from] === '}') deep++
+  for (let deep = 0; to < text.length && (text[to] !== '}' || deep-- > 0); to++) if (text[to] === '{') deep++
+  return text.slice(from, to + 1)
 }
 
 describe('nobody is made of voxels', () => {
@@ -77,8 +87,12 @@ describe('nobody is made of voxels', () => {
     })
   it.each(makers.map(({ path, text }) => [path, text]))('%s brings nobody but characters', (_, text) => {
     // (neighbours and tourists are all made by one function, asked below)
-    if (/\bmodelIn\(/.test(text))
+    if (/\bmodelIn\(/.test(text)) {
+      // (…and whoever is put together beside them, in one piece with two feet)
+      const own = [...text.matchAll(/\bbiped: \{/g)].flatMap(({ index }) => [...around(text, index).matchAll(/\bshape: '(\w+)'/g)].map((m) => m[1]))
+      expect(own.filter((shape) => shape !== 'skinned')).toEqual([])
       return expect([...text.matchAll(/\bmodel: (\w+)\([^\n]*\n\s*biped:/g)].map((m) => m[1])).toEqual([expect.stringMatching(/^model(In|Of)$/)])
+    }
     // (what else they put on the island may be a thing, as Efim's suitcase is: asked is what stands on two feet)
     expect(bodies(text)).toEqual(bodies(text).map(() => 'skinned'))
     expect(text).not.toContain("shape: 'rig'")
@@ -111,11 +125,44 @@ describe('nobody is made of voxels', () => {
   })
 
   it('nor one by another name: soft shapes in the colour of skin or fur (`s`, `S`), a face in layers with its eyes and nose', () => {
-    // (what is not a character has no skin: things that are put on, held or lived in are coloured by other letters)
+    // (what is not a character has no skin: things that are put on, held or lived in are coloured by other letters;
+    //  a head in layers whose letters are others too is told by its name alone, in the test above)
     const flesh = ({ palette = {}, sdf, layers }: Model) =>
       sdf ? 's' in palette || 'S' in palette : !!layers && ['s', 'S', 'e', 'n'].every((k) => k in palette)
     expect(models.filter((m) => m.sdf).length).toBeGreaterThan(20)
     expect(models.filter((m) => !m.skinned && flesh(m)).map((m) => m.id)).toEqual([])
+  })
+
+  describe('a picture of somebody is taken of their model', () => {
+    const drawings = new Map(entries<{ id: string; size: [number, number]; ink?: object[] }>('drawings').map((d) => [d.id, d]))
+    // (the frame is `made`, and what is in it is a file tools/photos.mjs takes in the game: nobody is laid of cubes or drawn by hand)
+    const photo = (model: string, drawing: string) => {
+      const { made } = models.find((m) => m.id === model)!
+      expect(made, model).toBeDefined()
+      // (the neighbours' one frame has the picture of each put in the place of its own)
+      expect([...facesOf({ shapes: made!.shapes, parts: {} })], model).toEqual([model])
+      const { size, ink } = drawings.get(drawing)!
+      expect(ink, drawing).toBeUndefined()
+      const file = readFileSync(resolve(ROOT, 'content', `${drawing.replace(':', '/drawings/')}.webp`))
+      expect(file.toString('latin1', 8, 16), drawing).toBe('WEBPVP8 ')
+      // (a lossy picture: its width and height, fourteen bits each)
+      expect([file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff], drawing).toEqual(size)
+      return file.length
+    }
+    const given = entries<{ gift?: unknown }>('festivals.arcs').flatMap((a) =>
+      [...JSON.stringify(a).matchAll(/"(festivals:\w+_photo)_default"/g)].map((m) => m[1]!),
+    )
+
+    it('the guests of the festivals give theirs', () => {
+      expect(given.length).toBeGreaterThanOrEqual(4)
+      for (const id of given) photo(id, id)
+    })
+    it('and so does every neighbour; all of them together are less than a tenth of a percent of the page', () => {
+      const all = entries<VillagerDef>('villagers.villagers').map((v) => photo('villagers:photo', v.id.replace(':', ':photo_')))
+      const bytes = [...all, ...given.map((id) => photo(id, id))].reduce((a, b) => a + b, 0)
+      // (in the page they are text, a third longer)
+      expect((bytes * 4) / 3).toBeLessThan(100_000)
+    })
   })
 
   it('and so is whatever of the content walks', () => {

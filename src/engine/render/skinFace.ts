@@ -1,4 +1,4 @@
-import { Color, SRGBColorSpace, Vector2, Vector4 } from 'three'
+import { Color, SRGBColorSpace, Vector2, Vector3, Vector4 } from 'three'
 import type { ModelDef } from '../models/defs'
 
 /**
@@ -96,6 +96,8 @@ export function createSkinFace(def: Skinned) {
     uBrowAt: { value: new Vector2(eyes?.brow.over ?? 0, eyes?.brow.high ?? 1) },
     /** w: 1, they are drawn (the file has none). */
     uBrowColor: { value: new Vector4(brow.r, brow.g, brow.b, eyes?.brow.color ? 1 : 0) },
+    /** Of drawn ones: how thick, how round, how far their inner ends are down. */
+    uBrowForm: { value: new Vector3(eyes?.brow.thick ?? 1, eyes?.brow.arch ?? 1, eyes?.brow.tilt ?? 0) },
     uEyeSpark: { value: new Vector2(eyes?.spark ?? 1, 0) },
     /** The top of the neck (the bind pose), w: 1, the head over it is not drawn; and the bone the head turns on. */
     uNeck: { value: new Vector4(0, 1e3, 0, 0) },
@@ -122,7 +124,7 @@ export type SkinFace = ReturnType<typeof createSkinFace>
 
 export const FACE_GLSL = /* glsl */ `
 uniform vec4 uEyeR, uEyeL, uEyeIris, uEyeLids, uEyeLook, uBrowColor, uMouth, uMouthShape, uMouthLip;
-uniform vec3 uEyeColor, uEyeLid, uMouthLine;
+uniform vec3 uEyeColor, uEyeLid, uMouthLine, uBrowForm;
 uniform vec2 uEyeSpark, uBrowAt, uMouthTeeth;
 uniform float uEyeFront, uEyeDrawn, uEyeBare, uEyeLashes;
 /** Brows for a face that has none: arcs over the eyes, thin at both ends (the skin under them moves, and they with it). */
@@ -133,8 +135,9 @@ void skinBrow(vec2 at, inout vec3 skin) {
   float x = abs(q.x) / 1.05;
   if (x > 1.0 || abs(q.y) > 1.0) return;
   float aa = clamp(fwidth(q.y), 0.01, 0.6);
-  float thick = 0.19 * sqrt(1.0 - x * x * x);
-  skin = mix(skin, uBrowColor.rgb, 1.0 - smoothstep(thick - aa, thick + aa, abs(q.y + 0.34 * q.x * q.x - 0.1)));
+  float thick = 0.19 * uBrowForm.x * sqrt(1.0 - x * x * x);
+  float line = 0.34 * uBrowForm.y * q.x * q.x - 0.1 - 0.3 * uBrowForm.z * q.x * sign(at.x);
+  skin = mix(skin, uBrowColor.rgb, 1.0 - smoothstep(thick - aa, thick + aa, abs(q.y + line)));
 }
 /** One eye over the skin: shine = how much of it is wet, spark = the light in it. */
 void skinEye(vec2 at, vec4 eye, float side, float shut, inout vec3 skin, inout float shine, inout float spark, inout float smooth_) {

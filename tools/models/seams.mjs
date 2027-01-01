@@ -78,7 +78,7 @@ export function closeSeams(skin) {
  * Closes what is left open in one part of a mesh, however wide (a coat of quills with pale insides showing through it).
  * @param {Skin} skin changed in place
  * @param {(x: number, y: number, z: number) => boolean} inside where
- * @returns {number} how many holes there were
+ * @returns {{ holes: number, cut: number }} how many holes there were, and how many more go on outside and stay open
  */
 export function closeWide(skin, inside) {
   const { position: p, index } = skin
@@ -109,7 +109,7 @@ export function closeWide(skin, inside) {
       loose.set(to, (loose.get(to) ?? 0) - 1)
     }
   const ends = [...loose].flatMap(([where, times]) => Array.from({ length: Math.max(0, times) }, () => where))
-  let holes = 0
+  let [holes, cut] = [0, 0]
   for (const start of [...ends, ...ways.keys()]) {
     /** @type {{ from: number, corner: number }[]} */
     const walk = []
@@ -126,8 +126,9 @@ export function closeWide(skin, inside) {
       patch(skin, [...ring.slice(first), ...ring.slice(0, first)])
       holes++
     }
+    if (walk.length) cut++
   }
-  return holes
+  return { holes, cut }
 }
 
 /**

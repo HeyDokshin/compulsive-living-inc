@@ -49,12 +49,16 @@ export const Config = z.object({
       foredeckHeight: z.number().default(BOAT.boat.foredeckHeight),
     })
     .prefault({}),
-  /** How high over their feet each one's seat is when sitting (blocks): they are put that much lower than the seat. */
+  /** The rail before the bow seat: where along the boat, how high over its bottom, and how far from the middle line the hands hold it (blocks). */
+  rail: z
+    .object({ along: z.number().default(BOAT.rail.along), height: z.number().default(BOAT.rail.height), apart: z.number().default(BOAT.rail.apart) })
+    .prefault({}),
+  /** How high over their feet each one's seat is when sitting (blocks): they are put that much lower than the seat (`player`: until their body has come and says it itself). */
   hips: z.object({ player: z.number().default(0.4), osya: z.number().default(BOAT.hips.osya) }).prefault({}),
   /**
    * Ося's oars: the rowlocks (how far from the middle line, how high, where along the boat), how far out the blade's
-   * middle is, the grip's length and the widest swing (radians), how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
-   * let go (1/s), how far the blades dip on the pull and rise on the way back (radians) and how fast they turn from
+   * middle is, how far inboard the hands hold them, how far before the shoulders the hands are, and the widest swing (radians), how they lie when let go (radians: swung towards the stern, tipped up), how fast they are taken up and
+   * let go (1/s), how the blades are tipped on the pull and on the way back (radians up) and how fast they turn from
    * one to the other (1/s), and the splash of a blade going in.
    */
   oars: z
@@ -67,6 +71,7 @@ export const Config = z.object({
       restYaw: z.number().default(BOAT.oars.restYaw),
       restPitch: z.number().default(BOAT.oars.restPitch),
       inboard: z.number().default(BOAT.oars.inboard),
+      reach: z.number().default(BOAT.oars.reach),
       sweep: z.number().default(BOAT.oars.sweep),
       take: z.number().default(BOAT.oars.take),
       dip: z.number().default(BOAT.oars.dip),

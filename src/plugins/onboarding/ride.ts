@@ -41,8 +41,10 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
   /** The ride's own shot of the boat coming in. */
   let view: CameraShot | null = null
   const { state, player, actor, spawnOsya, clearCast, seaLevel, welcome } = d
-  const { group: boat, pose, spot, showBoat, placeBoat, onBoat, carry, carryOsya, splashes, pull } = d.boat
+  const { group: boat, pose, spot, showBoat, placeBoat, onBoat, carry, carryOsya, holdRail, splashes, pull } = d.boat
   const visitors = () => api.services.get('visitors:people')
+  /** How high the player's hips are as they sit: a duck's legs are shorter than a boy's, and nobody is to sink into the bench. */
+  const hipsOf = (p: Entity | undefined) => (p?.view && api.render.models.skinned(p.view)?.seat) || cfg.hips.player
   const sit = (e: Entity | undefined, pose: 'seated' | 'rowing' | 'seatedWave' | null) => {
     if (e) api.services.get('characters:pose').set(e, pose)
   }
@@ -98,7 +100,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     d.boat.calm()
     showBoat(true)
     placeBoat(pose, level)
-    carry(p, pose, cfg.boat.bowSeat, cfg.hips.player, level)
+    carry(p, pose, cfg.boat.bowSeat, hipsOf(p), level)
     sit(p, 'seated')
     const osya = spawnOsya({ x: pose.x, y: level, z: pose.z, rotY: pose.heading })
     carryOsya(osya, pose, level)
@@ -106,6 +108,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     const kapaAt = pierPoint(l, -0.35)
     visitors().put('kapa', { x: kapaAt.x, y: deckY, z: kapaAt.z, rotY: Math.atan2(l.dx, l.dz) }, { stay: true })
     waveIn = 0
+    waves = false
     cam.jumpTo(pose.x, level, pose.z)
     land.set(pierPoint(l, 0).x, deckY, pierPoint(l, 0).z)
     view = cam.shot(0.01, { clip: 200 })
@@ -146,10 +149,11 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
     // the way out: up from the seat, onto the foredeck, over onto the pier
     boatAt(ride.ride, 1, pose)
     const o = ride.out
-    onBoat(pose, cfg.boat.bowSeat, cfg.boat.seat - cfg.hips.player, ride.level, o.seat)
+    onBoat(pose, cfg.boat.bowSeat, cfg.boat.seat - hipsOf(p), ride.level, o.seat)
     onBoat(pose, cfg.boat.bowSeat + (cfg.boat.foredeck - cfg.boat.bowSeat) * 0.4, cfg.boat.deck, ride.level, o.way[0])
     onBoat(pose, cfg.boat.foredeck, cfg.boat.foredeckHeight, ride.level, o.way[1])
     sit(p, null)
+    holdRail(p, false, false)
     sit(actor('osya'), 'seated')
   }
 
@@ -164,6 +168,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
 
   /** The newcomer on the way in: looks round at the sea, then waves to Капа, who waves back. */
   let waveIn = 0
+  let waves = false
   const aboard = (p: Entity | undefined, u: number, dt: number) => {
     if (!p?.transform) return
     if (u < cfg.waveFrom) {
@@ -171,8 +176,13 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
       p.transform.rotY += Math.sin((u / cfg.waveFrom) * cfg.lookTurns * Math.PI * 2) * cfg.lookRound * calm
       return
     }
-    if ((waveIn -= dt) > 0) return void (waveIn < cfg.waveEvery - cfg.waveSeconds && sit(p, 'seated'))
+    if ((waveIn -= dt) > 0) {
+      if (waveIn >= cfg.waveEvery - cfg.waveSeconds) return
+      waves = false
+      return sit(p, 'seated')
+    }
     waveIn = cfg.waveEvery
+    waves = true
     sit(p, 'seatedWave')
     const kapa = actor('kapa')
     if (kapa?.biped) kapa.biped.action = { name: u > 0.9 ? 'cheer' : 'wave', t: 0 }
@@ -193,7 +203,7 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
         if (sails) r.t = Math.min(cfg.rideSeconds, r.t + dt)
         const u = r.t / cfg.rideSeconds
         boatAt(r.ride, u, pose)
-        carry(p, pose, cfg.boat.bowSeat, cfg.hips.player, r.level)
+        carry(p, pose, cfg.boat.bowSeat, hipsOf(p), r.level)
         carryOsya(osya, pose, r.level)
         if (p?.biped) p.biped.speed = 0
         if (sails) aboard(p, u, dt)
@@ -232,7 +242,10 @@ export function setupRide(api: PluginApi, cfg: OnboardingConfig, d: Deps) {
         placeBoat(pose, ride.level)
         splashes(pose, ride.level, dt, ride.phase === 'ride' && u < 0.97)
         pull(dt, ride.phase === 'ride' && u < cfg.shipOars, ride.level)
-        if (ride.phase === 'ride') shotFor(u)
+        if (ride.phase === 'ride') {
+          holdRail(player(), true, !waves)
+          shotFor(u)
+        }
         return
       }
       if (leaving) {

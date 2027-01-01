@@ -60,8 +60,12 @@ const BUDGETS = {
     room: { calls: 195, triangles: 520_000, shadows: pass(80, 410_000), scene: pass(80, 120_000) },
   },
 } as const
-/** Full-screen passes (sky, effects) and the interface's glass: a few quads each, on any level. */
-const QUADS = { post: 40, glass: 6 }
+/**
+ * Full-screen passes (sky, effects) and the interface's glass: a few quads each, on any level. Ultra has 30, and 11 more in a
+ * frame that measures the light for the eye (`LuminanceProbe`, every quarter of a second): where a frame takes longer than
+ * that, it may be each of them, and the median counts it (41 on a busy machine).
+ */
+const QUADS = { post: 45, glass: 6 }
 
 type Budget = (typeof BUDGETS)[keyof typeof BUDGETS]['island' | 'room']
 function within(cost: FrameCost, budget: Budget, label: string): void {
@@ -89,9 +93,11 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
     await settled(page, null, SETTLE)
     await run(page, 'time 11:00')
-    // the hour was set a moment ago and its weather eases in over seconds of the game: the morning's mist
+    // the island's weather goes by the date: on some days it is misty at 11, all hour long (snowfall on 1 January 2027)
+    await run(page, 'weather clear')
+    // both were set a moment ago and the weather eases in over seconds of the game: the mist there was before
     // (thirty wisps, a draw each) is still going, and a frame counted meanwhile is the cost of a change of
-    // weather, not of the island at 11 — which has no sprite in view
+    // weather, not of the clear island at 11 — which has no sprite in view
     await page.waitForFunction(
       () => {
         let sprites = 0

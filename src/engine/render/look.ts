@@ -140,11 +140,13 @@ export function applyWaterLook(uniforms: SceneUniforms, wa: Render['water'], mat
 /** How characters and models are built and move. The key changes when every view has to be built again. */
 export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrary, entities: EntityRenderer, render: Render): string {
   const look = render.characters
-  const lookKey = JSON.stringify([look.round, look.fur, look.fabric, look.maxShells, look.light, render.models])
+  const lookKey = JSON.stringify([look.round, look.fur, look.fabric, look.maxShells, look.light, look.build, render.models])
   Object.assign(library.look, look)
   library.skinned.light = look.light
+  library.skinned.limits = look.build
   library.meshes.fine = render.vegetation.fine
   library.pictures.keep = library.skinned.keep = render.picturesKept
+  Object.assign(library.pictures.sizes, look.pictures)
   entities.reach = render.modelReach
   library.skinned.blending.blend = look.blend
   library.skinned.blending.gait = look.gait
@@ -161,6 +163,8 @@ export function applyCharacterLook(uniforms: SceneUniforms, library: ModelLibrar
   entities.worn.share = look.worn
   entities.worn.pace = look.wornPace
   entities.feet.strength = look.footShade
+  entities.feet.sunTakes = look.footShadeSun
+  entities.feet.round = look.footShadeRound
   entities.lodTransition = render.lodTransition
   entities.lodDistance = render.lodDistance
   entities.lodPoints = render.lodPoints

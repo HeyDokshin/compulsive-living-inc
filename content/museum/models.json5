@@ -6,24 +6,30 @@
     mouth: { at: [0, 1.225], wide: 0.078, drawn: true, color: '#33170f', cat: 0.8 },
     // (gold is what the glasses, the magnifier and the badge are: only there)
     surfaces: [
-      { color: '#80553a', is: 'fur', from: 1.02 }, { color: '#e3c099', is: 'fur', from: 1.12 }, { color: '#c76f5e', is: 'fur', from: 1.2, to: 1.36 }, { color: '#583725', is: 'fur', from: 1.02 },
+      { color: '#80553a', is: 'fur', from: 1.02, to: 1.045, within: 0.5, dye: 's' }, { color: '#80553a', is: 'wool', from: 1.02, to: 1.045, within: 0.716, dye: 'a' }, { color: '#80553a', is: 'fur', from: 1.02, dye: 's' }, { color: '#e3c099', is: 'fur', from: 1.12, dye: 'S' }, { color: '#c76f5e', is: 'fur', from: 1.2, to: 1.36 }, { color: '#583725', is: 'fur', from: 1.02, dye: 's' },
       { color: '#261613', is: 'gloss', from: 1.25, to: 1.34, within: 0.06 }, { color: '#4c2b1c', is: 'skin', from: 1.2, to: 1.275, within: 0.08 },
       { color: '#b59156', is: 'metal', from: 1.31, to: 1.43, within: 0.148, front: 0.413 }, { color: '#8a6a3c', is: 'metal', from: 1.31, to: 1.43, within: 0.148, front: 0.413 },
-      { color: '#c38249', is: 'wool', from: 0.47, to: 1.13, within: 0.73 }, { color: '#a5632d', is: 'wool', from: 0.47, to: 1.13, within: 0.73 }, { color: '#9b492f', is: 'wool', from: 0.38, to: 1.08, within: 0.73 }, { color: '#78472b', is: 'wool', from: 0.38, to: 1.08, within: 0.73 },
-      { color: '#416562', is: 'wool', from: 0.58, to: 0.87, within: 0.44 }, { color: '#d6aa79', is: 'wool', from: 0.58, to: 0.87, within: 0.44 },
+      { color: '#c38249', is: 'wool', from: 0.47, to: 1.13, within: 0.73, dye: 'u' }, { color: '#a5632d', is: 'wool', from: 0.47, to: 1.13, within: 0.73, dye: 'u' }, { color: '#9b492f', is: 'wool', from: 0.38, to: 1.08, within: 0.716, dye: 'a' }, { color: '#78472b', is: 'wool', from: 0.38, to: 1.08, within: 0.716, dye: 'a' },
+      { color: '#416562', is: 'wool', from: 0.58, to: 0.9, within: 0.44, dye: 't' }, { color: '#d6aa79', is: 'wool', from: 0.58, to: 0.87, within: 0.44, dye: 'u' },
       { color: '#9b7545', is: 'metal', from: 0.815, to: 0.94, within: 0.245, front: 0.2 }, { color: '#87683d', is: 'metal', from: 0.815, to: 0.94, within: 0.245, front: 0.2 }, { color: '#c39e61', is: 'metal', from: 0.815, to: 0.94, within: 0.245, front: 0.2 },
       { color: '#a57f4b', is: 'metal', from: 0.71, to: 0.86, within: 0.066, front: 0.343 }, { color: '#c39e61', is: 'metal', from: 0.71, to: 0.86, within: 0.066, front: 0.343 },
       // (at the clip the red edge of the cardigan takes on some of its gold)
-      { color: '#a56c43', is: 'wool', from: 0.77, to: 0.87, within: 0.04 }, { color: '#b0754c', is: 'wool', from: 0.77, to: 0.87, within: 0.04 },
+      { color: '#a56c43', is: 'wool', from: 0.77, to: 0.87, within: 0.04, dye: 'u' }, { color: '#b0754c', is: 'wool', from: 0.77, to: 0.87, within: 0.04, dye: 'u' },
       { color: '#5f3321', is: 'leather', from: 0.83, to: 0.97, within: 0.13, front: 0.2 },
-      { color: '#7d543a', is: 'fur', from: 0.8, to: 1.08 }, { color: '#563623', is: 'cloth', from: 0.9, to: 1.06, within: 0.14 },
-      { color: '#88724a', is: 'wool', from: 0.8, to: 0.95, within: 0.4 }, { color: '#543929', is: 'cloth', from: 0.15, to: 0.42 }, { color: '#6a462e', is: 'cloth', from: 0.125, to: 0.2 }, { color: '#82583c', is: 'fur', from: 0.36, to: 0.59, within: 0.1 },
-      { color: '#6b3e21', is: 'leather', to: 0.125 }, { color: '#372c24', is: 'leather', to: 0.05 },
+      { color: '#7d543a', is: 'wool', from: 0.8, to: 1.08, within: 0.716, dye: 'a' }, { color: '#7d543a', is: 'fur', from: 0.8, to: 1.08, dye: 's' }, { color: '#563623', is: 'cloth', from: 0.9, to: 1.06, within: 0.14 },
+      { color: '#88724a', is: 'wool', from: 0.8, to: 0.95, within: 0.4, dye: 'u' }, { color: '#543929', is: 'cloth', from: 0.15, to: 0.42, dye: 'p' }, { color: '#6a462e', is: 'cloth', from: 0.125, to: 0.2, dye: 'p' }, { color: '#82583c', is: 'fur', from: 0.36, to: 0.59, within: 0.1, dye: 's' }, { color: '#744b31', is: 'fur', from: 0.36, to: 0.59, within: 0.1, dye: 's' },
+      { color: '#6b3e21', is: 'leather', to: 0.125, dye: 'o' }, { color: '#372c24', is: 'leather', to: 0.05, dye: 'o' },
     ],
-    height: 1.55, wide: { side: 0.45, front: 0.4 }, light: 'museum:mira_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk' }, gait: { roll: 4, shift: 0.035 },
+    attachment: [
+      { slot: 'wrap', bone: 'spine003', at: [0, 1.05, -0.05], scale: [0.129, 0.112, 0.142], turn: [8, 0, 0] },
+    ],
+    // (claps further out: nearer, the sleeves sink into the cardigan and the badge)
+    height: 1.55, wide: { side: 0.45, front: 0.4 }, light: 'museum:mira_light', clipsFrom: 'player:boy', clips: { walk: 'Casual_Walk', clap: 'clapOut', seatedClap: 'seatedClapOut' }, gait: { roll: 4, shift: 0.035 },
     soft: [
       { bone: 'spine005', from: [0.3, 1.7, 0], to: [0.4, 1.86, -0.02], size: [0.13, 0.14, 0.12], mirror: true, freq: 5, most: 6, twitch: { deg: 4.5, every: 14 } },
       { bone: 'spine', from: [0, 0.48, -0.36], to: [0, 0.48, -0.48], size: [0.1, 0.1, 0.05], freq: 3, most: 10, wag: { deg: 7, freq: 4 } },
+      // the magnifier under its clip, off the cardigan behind it; the cord it is on keeps still
+      { bone: 'spine003', from: [0, 0.857, 0.343], to: [0, 0.722, 0.4], size: [0.07, 0.016, 0.037], ramp: 0.12, edge: 0.05, freq: 2.6, damp: 0.3, most: 9 },
     ],
   } },
   {

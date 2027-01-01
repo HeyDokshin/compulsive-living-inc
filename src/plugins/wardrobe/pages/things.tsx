@@ -1,7 +1,7 @@
 /** Things put on by pictures; under them the colours of the one that is on, and its cloth. */
 import { t, ui, useState } from '@sdk'
 import type { Desk } from '../desk'
-import { finish, finishOf, slotDyed } from '../dress'
+import { changeOf, finish, finishOf, slotDyed, worn } from '../dress'
 import { Fabric } from '../fabric'
 import { OwnColor, OwnDab } from '../ownColor'
 import type { SectionOf } from '../pages'
@@ -24,12 +24,12 @@ export function Things({ desk, section }: { desk: Desk; section: SectionOf<'thin
         {what === 'cloth' && thing ? (
           <Fabric desk={desk} of={thing} channel="a" hard={section.hard} />
         ) : what === 'color' && thing ? (
-          <OwnColor value={color} onChange={(next) => put(next, `mix:${thing.cloth}`)} onMixed={desk.closet.mix} />
+          <OwnColor value={color} onChange={put} onMixed={desk.closet.mix} pending={desk.pending} />
         ) : (
           <ui.Picks label={t(section.name)}>
             {desk.stock.options.flatMap((o) =>
-              o.kind === 'thing' && section.slots.includes(o.slot) && (!o.model || desk.body.slots.includes(o.slot))
-                ? [<Tile key={o.id} desk={desk} choice={o} of={section.of} />]
+              o.kind === 'thing' && section.slots.includes(o.slot) && (!o.model || desk.stock.wears(desk.body, o))
+                ? [<Tile key={o.id} desk={desk} name={o.name} change={() => changeOf(o, desk.stock)} taken={worn(desk.now, o)} of={section.of} />]
                 : [],
             )}
           </ui.Picks>

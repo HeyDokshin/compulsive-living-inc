@@ -121,6 +121,11 @@ export class ChunkRenderer {
     if (this.borders) this.setBorders(true)
   }
 
+  /** What the graphics card has of the ground is given back. */
+  letGo(): void {
+    for (const { opaque, transparent } of this.meshes.values()) for (const mesh of [opaque, transparent]) mesh?.geometry.dispose()
+  }
+
   /** Rebuild every chunk mesh, keeping the old meshes on screen until the new ones arrive. */
   remeshAll(): void {
     this.world.markAllDirty()

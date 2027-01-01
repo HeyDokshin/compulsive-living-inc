@@ -28,13 +28,18 @@ function interleaved(plain: Buffer): Buffer {
   Object.assign(json.accessors[POSITION], { bufferView: json.bufferViews.length - 1, byteOffset: 0 })
   Object.assign(json.accessors[NORMAL], { bufferView: json.bufferViews.length - 1, byteOffset: 12 })
   json.buffers[0].byteLength = bin.length + both.length
+  return fileOf(plain, json, Buffer.concat([bin, both]))
+}
+
+/** The file with this in it instead. */
+function fileOf(plain: Buffer, json: { buffers: { byteLength: number }[] }, bin: Buffer): Buffer {
   const text = Buffer.from(JSON.stringify(json))
   const head = Buffer.concat([text, Buffer.alloc(-text.length & 3, ' ')])
   const [start, chunk] = [Buffer.from(plain.subarray(0, 20)), Buffer.from(plain.subarray(20 + plain.readUInt32LE(12), 28 + plain.readUInt32LE(12)))]
-  start.writeUInt32LE(28 + head.length + json.buffers[0].byteLength, 8)
+  start.writeUInt32LE(28 + head.length + bin.length, 8)
   start.writeUInt32LE(head.length, 12)
-  chunk.writeUInt32LE(json.buffers[0].byteLength, 0)
-  return Buffer.concat([start, head, chunk, bin, both])
+  chunk.writeUInt32LE(bin.length, 0)
+  return Buffer.concat([start, head, chunk, bin])
 }
 
 describe("characters' files for Blender and back", () => {
@@ -70,6 +75,15 @@ describe("characters' files for Blender and back", () => {
     const skin = readSkin(packed)
     expect(readSkin(writeSkin(packed, skin)).index).toHaveLength(skin.index.length)
     expect(packed.length).toBeLessThan(unpackGlb(file).length * 0.75)
+  })
+
+  it('will not pack what is packed already, nor a mesh with something the tools do not know', () => {
+    expect(() => packSkin(file)).toThrow(/a plain mesh/)
+    const plain = unpackGlb(file)
+    const json = jsonOf(plain)
+    const { attributes } = json.meshes[0].primitives[0]
+    attributes.COLOR_0 = attributes.NORMAL
+    expect(() => packSkin(fileOf(plain, json, binOf(plain)))).toThrow(/a mesh with .*COLOR_0/)
   })
 
   it('gives each attribute a view of its own when the file has them side by side', () => {

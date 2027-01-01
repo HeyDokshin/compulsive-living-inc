@@ -68,6 +68,7 @@ export function setupFerry(api: PluginApi, cfg: Cfg['night']) {
     v.out.seat = spot(bowSeat, seat - cfg.boat.hips)
     v.out.way = [spot(bowSeat + (foredeck - bowSeat) * 0.4, deck), spot(foredeck, foredeckHeight), at]
     pose(v.efim, null)
+    b.holdRail(v.efim, false, false)
     pose(v.osya, 'seated')
     go('ashore')
   }
@@ -131,6 +132,8 @@ export function setupFerry(api: PluginApi, cfg: Cfg['night']) {
       if (!still) {
         b.splashes(b.pose, v.level, dt, riding && v.t < cfg.boat.seconds * 0.97)
         b.pull(dt, riding && v.t < cfg.boat.seconds * 0.93, v.level)
+        // (the right hand waves)
+        if (riding || v.phase === 'moored') b.holdRail(v.efim, true, !riding || v.t < cfg.boat.seconds * cfg.boat.waves)
       }
       // the lantern on its stern is lit: on the dark water one sees it first
       b.onBoat(b.pose, 0.25 - cfg.boat.half, cfg.boat.lampUp, v.level, b.spot)

@@ -13,6 +13,8 @@ const R = 3
 
 export interface Studio {
   readonly inside: boolean
+  /** It is night outside: no evening is to be seen by. */
+  readonly dark: boolean
   /** Where one stands on the podium. */
   spot(): { x: number; y: number; z: number }
 }
@@ -110,6 +112,7 @@ export function setupStudio(api: PluginApi, colors: StudioLook, evening: () => b
   const dusk = new T.Color(colors.evening)
   const lit = new T.Color(colors.lantern)
   let late = 0
+  let dark = false
   const light = (dt: number) => {
     const to = evening() ? 1 : 0
     if (late === to) return
@@ -124,7 +127,10 @@ export function setupStudio(api: PluginApi, colors: StudioLook, evening: () => b
   api.hooks.tap(
     'light:adjust',
     (st) => {
-      if (!late || !inside()) return st
+      const outside = !inside()
+      dark = outside && st.isNight
+      if (!late || dark) return st
+      if (outside) st.background.lerp(dusk, late)
       const left = 1 + (colors.eveningLight - 1) * late
       st.sky.lerp(dusk, late)
       st.ground.lerp(dusk, late)
@@ -139,9 +145,9 @@ export function setupStudio(api: PluginApi, colors: StudioLook, evening: () => b
     id: 'studio',
     phase: 'render',
     run: ({ dt }) => {
+      light(dt)
       if (!group.visible) return
       time += dt
-      light(dt)
       lanterns.forEach((g, i) => (g.rotation.z = Math.sin(time * 0.8 + i * 1.7) * 0.05))
     },
   })
@@ -164,6 +170,9 @@ export function setupStudio(api: PluginApi, colors: StudioLook, evening: () => b
   return {
     get inside() {
       return inside()
+    },
+    get dark() {
+      return dark
     },
     spot: () => {
       const o = center()

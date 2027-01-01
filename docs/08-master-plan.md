@@ -98,6 +98,8 @@
 
 ## Блок F · Персонажи (по концептам 07–09)
 
+> Сделано иначе: с версии 0.99 люди и звери — готовые скелетные модели (`docs/02-architecture.md`, «Скиннед-персонажи»; `docs/07-graphics.md`, «Персонажи вблизи»). Таблицы ниже — о прежних, собранных из форм.
+
 Концепты: [животные](concepts/07-characters-animals.jpg), [игрок](concepts/08-characters-player.jpg), [люди](concepts/09-characters-people.jpg). Наложение на игру 0.36 (ряд жителей спереди, снимок кнопкой фото): [characters-vs-game.jpg](concepts/characters-vs-game.jpg).
 
 ![](concepts/characters-vs-game.jpg)

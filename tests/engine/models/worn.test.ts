@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DYE_CHANNELS, ModelDefSchema, WEAR, type WearSlot } from '../../../src/engine/models/defs'
 import { buildSdfGeometry } from '../../../src/engine/models/sdfBody'
+import { readSkin } from '../../../tools/models/skin_glb.mjs'
 import { repoPath } from '../../helpers/content'
 import { modelsOf, PACKS } from '../../helpers/models'
 
@@ -59,6 +60,14 @@ const ANIMALS: Record<string, Bare> = {
   'events:bruno': { bag: 'his backpack', back: 'his backpack' },
 }
 
+/** Whose scarf something of their own covers from behind. */
+const OVER_THE_SCARF: Record<string, string> = {
+  'events:bruno': 'his backpack',
+  'events:myata': 'her wool',
+  'player:sailor': 'his collar',
+  'villagers:ryabinka': 'her backpack',
+}
+
 describe('what one wears', () => {
   it('has a colour of its own for every slot, which dyes nothing of the body', () => {
     const keys = slots.map((s) => WEAR[s].key)
@@ -91,6 +100,7 @@ describe('what one wears', () => {
   it.each(modelsOf('worn').map((m) => [m.id, m] as const))('is smooth, and light enough for one of a crowd: %s', (_, { sdf, palette }) => {
     const triangles = buildSdfGeometry(sdf!, palette, [0, 0, 0]).index.length / 3
     expect(triangles).toBeGreaterThan(1200)
+    // (what a crowd of them may cost: the cape, the biggest of them, and the straw hat are close to it)
     expect(triangles).toBeLessThan(5000)
   })
 
@@ -114,6 +124,33 @@ describe('what one wears', () => {
     for (const [id, bare] of Object.entries({ ...HEROES, ...ANIMALS })) {
       const { attachment } = cast.find((m) => m.id === id)!.skinned!
       expect(attachment?.map((a) => a.slot).sort(), id).toEqual(slots.filter((s) => !bare[s]).sort())
+    }
+  })
+
+  it('goes round the neck from behind too: a scarf is not inside the head and the collar there', () => {
+    const scarf = modelsOf('wardrobe').find((m) => m.id === 'wardrobe:neck_scarf_cozy')!.sdf!.shapes[0] as { r: [number, number, number] }
+    for (const { id, skinned } of cast) {
+      const fit = skinned!.attachment?.find((a) => a.slot === 'wrap')
+      if (!fit) continue
+      const { position } = readSkin(readFileSync(repoPath(`content/${id.replace(':', '/models/')}.glb`)))
+      const tilt = ((fit.turn?.[0] ?? 0) * Math.PI) / 180
+      let least = Infinity
+      // (from one shoulder blade to the other)
+      for (let deg = 140; deg <= 220; deg += 10) {
+        const [side, back] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)]
+        const [x, z] = [side * scarf.r[0] * fit.scale[0], back * scarf.r[2] * fit.scale[2]]
+        const [rim, y] = [Math.hypot(x, z), fit.at[1] - z * Math.sin(tilt)]
+        // how far the body goes that way at the height of the scarf
+        let body = 0
+        for (let i = 0; i < position.length; i += 3) {
+          const [dx, dz] = [position[i]! - fit.at[0], position[i + 2]! - fit.at[2]]
+          if (Math.abs(position[i + 1]! - y) > 0.02 || Math.abs(dx * z - dz * x) > 0.02 * rim) continue
+          body = Math.max(body, (dx * x + dz * z) / rim)
+        }
+        least = Math.min(least, rim - body)
+      }
+      if (OVER_THE_SCARF[id]) expect(least, id).toBeLessThan(0)
+      else expect(least, id).toBeGreaterThan(-0.01)
     }
   })
 

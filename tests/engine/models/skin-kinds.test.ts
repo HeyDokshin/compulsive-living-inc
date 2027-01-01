@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Texture } from 'three'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ModelDefSchema } from '../../../src/engine/models/defs'
-import { kindFinder, setKinds, setThin, type Surfaces } from '../../../src/engine/models/skinKinds'
+import { KINDS, kindFinder, setKinds, setThin, type Surfaces } from '../../../src/engine/models/skinKinds'
 import { repoJson5 } from '../../helpers/content'
 
 const SKIN = 0
@@ -92,7 +92,13 @@ it("Myata's apron, ears and flower keep their own kinds where their colours run 
   const myata = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/events/models.json5').find((m) => m.id === 'events:myata')!
   const find = kindFinder(myata.skinned!.surfaces)
   // (colours read from the file)
-  for (const [r, g, b, y, x, kind] of [
+  for (const [r, g, b, y, x, kind, z = 0] of [
+    // petals in the shade of others, and behind them the ear in the same pink
+    [252, 172, 178, 1.499, 0.253, CLOTH, 0.268],
+    [252, 178, 187, 1.491, 0.263, CLOTH, 0.267],
+    [249, 197, 193, 1.566, 0.216, CLOTH, 0.255],
+    [210, 162, 151, 1.491, 0.263, CLOTH, 0.267],
+    [252, 172, 178, 1.49, 0.45, FUR, -0.05],
     [250, 235, 215, 1.3, 0.1, FUR],
     [249, 180, 167, 1.479, -0.402, FUR],
     [249, 154, 166, 1.6, 0.28, CLOTH],
@@ -104,7 +110,22 @@ it("Myata's apron, ears and flower keep their own kinds where their colours run 
     [120, 97, 80, 0.9, 0.75, LEATHER],
     [245, 231, 212, 0.53, 0.03, FUR],
   ] as const)
-    expect(find(r, g, b, y, x), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+    expect(find(r, g, b, y, x, z), `${r}, ${g}, ${b} at ${y}, ${x}`).toBe(kind)
+})
+
+it("Pugovka's nose shines, its pink and the dark line round it, and the face about it is fur", () => {
+  const pugovka = repoJson5<{ id: string; skinned?: { surfaces: Surfaces } }[]>('content/villagers/models.json5').find((m) => m.id === 'villagers:pugovka')!
+  const find = kindFinder(pugovka.skinned!.surfaces)
+  // (colours read from the file)
+  for (const [r, g, b, y, x, z, kind] of [
+    [223, 184, 157, 1.447, -0.049, 0.351, GLOSS],
+    [237, 178, 154, 1.444, -0.004, 0.367, GLOSS],
+    [214, 169, 148, 1.421, 0.003, 0.362, GLOSS],
+    [113, 82, 65, 1.413, -0.004, 0.351, GLOSS],
+    [226, 187, 157, 1.469, 0.018, 0.36, FUR],
+    [234, 217, 195, 1.43, 0.1, 0.34, FUR],
+  ] as const)
+    expect(find(r, g, b, y, x, z), `${r}, ${g}, ${b} at ${y}, ${x}, ${z}`).toBe(kind)
 })
 
 it("Plyos's hat is straw down to its brim, his nose shines all over and his whiskers do not", () => {
@@ -316,5 +337,9 @@ it('a light character is plain cloth all over, and still knows where it is bare'
     setKinds(g, new Texture({} as HTMLImageElement), [{ color: '#4a2414', is: 'hair' }], plain)
     expect([...g.getAttribute('bare').array]).toEqual([1, 1, 1])
     expect(g.getAttribute('kindA').array[HAIR]).toBe(plain ? 0 : 255)
+    // its metal does not shine, and is told apart all the same: no lid is drawn over glasses
+    setKinds(g, new Texture({} as HTMLImageElement), [{ color: '#4a2414', is: 'metal' }], plain)
+    expect([...g.getAttribute('bare').array]).toEqual(plain ? [-1, -1, -1] : [0, 0, 0])
+    expect(g.getAttribute('kindB').array[KINDS.indexOf('metal') - 4]).toBe(plain ? 0 : 255)
   }
 })

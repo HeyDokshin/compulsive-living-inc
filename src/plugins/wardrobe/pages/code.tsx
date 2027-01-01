@@ -19,7 +19,8 @@ export function Code({ desk }: { desk: Desk }) {
   const [said, setSaid] = useState<keyof typeof SAID | null>(null)
   const mine = useRef<HTMLInputElement>(null)
   const theirs = useRef<HTMLInputElement>(null)
-  const code = encode(outfitOf(desk.now))
+  // (as it is put on by whoever gets it: nothing broken or strange goes along)
+  const code = encode(mend(outfitOf(desk.now), desk.stock)?.outfit ?? outfitOf(desk.now))
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code)
@@ -27,7 +28,8 @@ export function Code({ desk }: { desk: Desk }) {
     } catch {
       mine.current?.focus()
       mine.current?.select()
-      setSaid('byHand')
+      // (a page over http is given no clipboard; what is selected can be copied the old way)
+      setSaid(document.execCommand?.('copy') ? 'copied' : 'byHand')
     }
   }
   const put = async () => {
@@ -67,7 +69,7 @@ export function Code({ desk }: { desk: Desk }) {
               class="cl-input cl-code"
               ref={theirs}
               value={text}
-              placeholder="LOOK1-…"
+              placeholder="LOOK2-…"
               aria-label={t('Код образа')}
               onInput={(e) => setText(e.currentTarget.value)}
             />

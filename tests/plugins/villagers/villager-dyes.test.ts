@@ -62,9 +62,9 @@ it('a scarf of the day goes over all whose model has a place for it, their own t
     return [...bodies].find((e) => e.villager!.id === `villagers:${who}`)!.model!.wear
   }
   const wrap = 'wardrobe:neck_scarf_striped'
-  expect(wear('plombir')).toEqual({ wrap })
-  expect(wear('ugu')).toEqual({ wrap })
+  expect(wear('ugu')).toEqual({ bag: 'worn:satchel', wrap })
   // (what they have round the neck is put aside for it)
+  expect(wear('plombir')).toEqual({ wrap })
   expect(wear('kudryashka')).toEqual({ wrap })
   expect(wear('shishka')).toEqual({ wrap })
   expect(wear('tuchka')).toEqual({ back: 'worn:cape', wrap })

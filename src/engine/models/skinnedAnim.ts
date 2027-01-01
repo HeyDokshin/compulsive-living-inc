@@ -1,17 +1,17 @@
 /** What one skinned character plays: its clips mixed, and the small moves laid over them (breath, lean, glances). */
-import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type AnimationAction, type Bone, type Material, type Object3D } from 'three'
+import { AnimationMixer, LoopOnce, type AnimationClip, Quaternion, Vector3, type Bone, type Material, type Object3D } from 'three'
 import { BodyLife } from './bodyLife'
 import { gaitAt, type GaitShift } from './gaitLayer'
 import { bounce, type Off } from './inertia'
+import { lay, layOver, type Laid } from './laid'
 import { approach, follow, gaitMix, glanceToward, smooth, turned, within, type GaitMix } from './motion'
-import { type Overlay } from './moves'
 import { cadence, loopAt } from './rootMotion'
 import { FootPlacement, type FootGround, type FootLanding } from './footPlacement'
 import { Hands } from './hands'
 import { rootBone } from './skinnedTemplate'
 import { SoftMotion } from './softMotion'
 import { hangingOf, type Hanging } from './softParts'
-import { UpperShot } from './upperMoves'
+import { deal, put, raise, WAITS_FOR_BODY, type Track } from './dealing'
 import { LAYS, type Blending, type HandSpot, type Lay, type SkinnedAnim, type Template } from './skinnedTypes'
 
 /** The legs go at most this many times faster than their clip. */
@@ -39,11 +39,6 @@ const STILL_HOLDING: ReadonlySet<string> = new Set(['peer', 'roll', 'rock'])
 /** …and those that leave the hands on what they are on in the world. */
 const HANDS_STAY: ReadonlySet<string> = new Set([...STILL_HOLDING, 'nod'])
 
-/** An overlay on one character's bone. */
-interface Laid {
-  bone: Object3D
-  turn: Quaternion
-}
 /** A bone as the clips left it (put back before they play on), the same with what the upper body does by itself (`raise`), and how far off that it still is after a jump of theirs. */
 interface Posed {
   bone: Object3D
@@ -51,39 +46,13 @@ interface Posed {
   made: Quaternion
   off: Quaternion
 }
-const lay = (body: Object3D, list: readonly Overlay[]): Laid[] =>
-  list.flatMap(({ bone, turn }) => {
-    const o = body.getObjectByName(bone)
-    return o ? [{ bone: o, turn }] : []
-  })
+/** Loops of one who sits: the hips stay on the seat, however long the legs. */
+const SITS: ReadonlySet<string> = new Set(['seated', 'seatedWave', 'seatedWaveL', 'writing', 'rowing'])
+
 const NONE = new Quaternion()
 const part = new Quaternion()
-/** Lay a `share` of each overlay over its bone (a small turn may go either way: −1…1). */
-function layOver(list: readonly Laid[], share: number): void {
-  for (const l of list) {
-    part.slerpQuaternions(NONE, l.turn, Math.abs(share))
-    if (share < 0) part.invert()
-    l.bone.quaternion.multiply(part)
-  }
-}
-
-/** A move asked for while the file is on its way is made if that comes within so many seconds: later it would answer nothing. */
-const LATE = 2.5
-
 /** Before the name of a clip played once, among the tracks. */
 const ONCE = 'once:'
-
-/** A clip in the mix: how much of it there is now and how much there should be. */
-interface Track {
-  action: AnimationAction
-  weight: number
-  target: number
-  /** Of a move played once, this frame: how much of the legs and how much of the upper body it has. */
-  legs: number
-  top: number
-  /** …and it on the upper body alone, for what the mixer gives that too little of. */
-  upper?: UpperShot
-}
 
 /**
  * Everything a character plays, mixed: loops (idle, walk and run by its speed, or one named loop) and
@@ -137,6 +106,9 @@ export class Anim implements SkinnedAnim {
   private hips: Object3D | null = null
   private readonly hipsBare = new Vector3()
   private readonly hipsOff = new Vector3()
+  /** One of another `build.height`: so much higher its hips are, against how high they are in the file's units. */
+  private taller = 0
+  seat = 0
   /** A clip was wound back while it showed: what is left (1…0) of the way from the pose it was in. */
   private jumped = false
   private jump = 0
@@ -191,6 +163,14 @@ export class Anim implements SkinnedAnim {
     for (const name of LAYS) this.laid[name] = lay(body, t.lays[name])
     this.hips = hips
     if (hips) this.hipsBare.copy(hips.position)
+    const { height = 1 } = t
+    if (hips) {
+      body.updateWorldMatrix(true, true)
+      // (in the body's own space: the view it is in may still be growing in)
+      const high = body.worldToLocal(hips.getWorldPosition(new Vector3())).y * body.scale.y
+      this.seat = high / height
+      if (height !== 1 && hips.position.y > 0) this.taller = (high - this.seat) / hips.position.y
+    }
     const hanging = [...hangingOf(body, t.soft), ...worn]
     body.traverse((o) => {
       if ((o as Bone).isBone && !hanging.some((h) => h.object === o))
@@ -278,6 +258,17 @@ export class Anim implements SkinnedAnim {
     this.wantedSpeed = speed
   }
 
+  mimic(other: SkinnedAnim): void {
+    if (!(other instanceof Anim)) return
+    this.named = other.named
+    this.wantedSpeed = other.wantedSpeed
+    this.wantedGround = other.wantedGround
+    this.walksBack = other.walksBack
+    this.grabs = other.grabs
+    this.pulls = other.pulls
+    this.gazeTarget = other.gazeTarget
+  }
+
   gaze(target: Parameters<SkinnedAnim['gaze']>[0]): void {
     this.gazeTarget = target
   }
@@ -300,7 +291,7 @@ export class Anim implements SkinnedAnim {
   }
 
   once(name: string, rate = 1): boolean {
-    if (!this.mixer && !this.disposed) this.wanted = { name, rate, left: LATE }
+    if (!this.mixer && !this.disposed) this.wanted = { name, rate, left: WAITS_FOR_BODY }
     const tr = this.track(name, this.shots)
     if (!tr) return false
     if (this.shot && this.shot !== tr) this.shot.target = 0
@@ -388,8 +379,8 @@ export class Anim implements SkinnedAnim {
         const most = (MOST_HASTE * (m.walk / wLasts + m.run / rLasts)) / going
         const at = (m.walk * t.walkSteps.stride) / wLasts + (m.run * t.runSteps.stride) / rLasts
         // walking on the spot (against a wall, in the mirror): as fast as the clip was made for
-        const own = this.wantedGround ?? (at * this.speed) / (m.walk * t.walkPace + m.run * t.runPace || 1)
-        this.going += (own - this.going) * follow(this.blending.gait, dt)
+        const covers = this.wantedGround ?? (at * this.speed) / (m.walk * t.walkPace + m.run * t.runPace || 1)
+        this.going += (covers - this.going) * follow(this.blending.gait, dt)
         const by = cadence(this.going, stride, most) * dt
         this.step = (this.step + (this.pulls || this.walksBack ? 1 - (by % 1) : by)) % 1
       } else this.going = 0
@@ -419,7 +410,7 @@ export class Anim implements SkinnedAnim {
       if (!HANDS_STAY.has(a.getClip().name)) away += smooth(tr.weight)
     }
     const cover = Math.min(1, over)
-    const stands = this.share(over, cover, (1 - this.mix.idle) * grounded)
+    const stands = deal(this.shots, t.uppers, over, cover, (1 - this.mix.idle) * grounded)
     for (const tr of this.loops) put(tr.action, sum > 0 ? (smooth(tr.weight) / sum) * (1 - stands) : 0)
     // the clips go on from the bones as they left them
     this.stopped = Math.max(0, this.stopped - dt)
@@ -455,10 +446,10 @@ export class Anim implements SkinnedAnim {
     this.tired += (this.tires - this.tired) * follow(TIRE_TIME, dt)
     this.over('tired', this.tired * free)
     const { manner } = this
-    const own = walk * free * b.manner
-    if (t.gait && own > 0) gaitAt(this.step, t.walkSteps.contact, t.gait, manner)
+    const mannered = walk * free * b.manner
+    if (t.gait && mannered > 0) gaitAt(this.step, t.walkSteps.contact, t.gait, manner)
     else manner.roll = manner.side = manner.up = 0
-    this.over('waddle', (manner.roll * own) / 10)
+    this.over('waddle', (manner.roll * mannered) / 10)
     this.over('jar', bounce(this.jarring, JAR_PACE, JAR_DAMP, dt))
     if (this.hips) {
       const high = this.hipsBare.y
@@ -466,8 +457,13 @@ export class Anim implements SkinnedAnim {
       this.hips.position.x += side * SHIFT_SIDE
       this.hips.position.y -= Math.abs(side) * SHIFT_DOWN
       this.hips.position.y += (idle * t.idleRise + walk * t.walkSteps.rise + run * t.runSteps.rise) * grounded
-      this.hips.position.x += manner.side * own * high
-      this.hips.position.y += manner.up * own * high
+      this.hips.position.x += manner.side * mannered * high
+      this.hips.position.y += manner.up * mannered * high
+    }
+    if (this.taller && this.hips && this.body) {
+      let sits = 0
+      for (const tr of this.loops) if (SITS.has(tr.action.getClip().name)) sits += smooth(tr.weight)
+      this.body.position.y = sum > 0 ? (-this.taller * this.hips.position.y * sits) / sum : 0
     }
     if (ground) this.ground = ground
     if (this.ground && this.feet) {
@@ -483,45 +479,6 @@ export class Anim implements SkinnedAnim {
     this.over('pitch', (life.push * b.lean + (this.feet?.slope ?? 0) * (2 - idle) * b.lean) / 10)
     this.fists?.reach(this.handGap)
     this.soft?.update(dt, b.soft, b.lively, b)
-  }
-
-  /**
-   * Deals out what the one-shots have of the body (`cover`, of `over` in all) while it walks by `going` (0…1): of the legs an
-   * upper one has only what the walk leaves. The mixer gives them so much of the whole body. Returns how much of the legs they have.
-   */
-  private share(over: number, cover: number, going: number): number {
-    const uppers = this.t?.uppers
-    let stands = 0
-    for (const tr of this.shots) {
-      tr.top = over > 0 ? (smooth(tr.weight) / over) * cover : 0
-      tr.legs = uppers?.has(tr.action.getClip().name) ? tr.top * (1 - going) : tr.top
-      stands += tr.legs
-      // (one that has none of the legs is not in the mix, but its time goes on)
-      put(tr.action, tr.legs, tr.target > 0 || tr.weight > 0)
-    }
-    return stands
-  }
-
-  /** After the mixer: it gave the loops as much of the upper body as of the legs, and the one-shots take there what is theirs. */
-  private raise(): void {
-    const { body, shots } = this
-    let cover = 0
-    let stands = 0
-    for (const tr of shots) {
-      cover += tr.top
-      stands += tr.legs
-    }
-    if (!body || cover - stands < 1e-6) return
-    // how much of the mix stays, and what there is with what was laid so far
-    const stays = Math.max(0, 1 - cover) / (1 - stands)
-    let there = stays
-    for (const tr of shots) {
-      const lacks = tr.top - stays * tr.legs
-      if (lacks < 1e-6) continue
-      there += lacks
-      tr.upper ??= new UpperShot(body, tr.action.getClip())
-      tr.upper.lay(tr.action.time, lacks / there)
-    }
   }
 
   /** Is one of these moves on (until it starts to leave)? */
@@ -553,7 +510,7 @@ export class Anim implements SkinnedAnim {
     }
     mixer.update(dt)
     for (const p of this.posed) p.bare.copy(p.bone.quaternion)
-    this.raise()
+    if (this.body) raise(this.body, this.shots)
     for (const p of this.posed) {
       p.made.copy(p.bone.quaternion)
       if (jumped) p.off.premultiply(part.copy(p.made).invert())
@@ -578,12 +535,4 @@ export class Anim implements SkinnedAnim {
     tr.action.timeScale = rate
     return tr
   }
-}
-
-/** Give an action its share of the mix, starting it when it has any and stopping it when it has none (unless it is `due`). */
-function put(a: AnimationAction, weight: number, due = false): void {
-  if (weight > 0 || due) {
-    a.setEffectiveWeight(weight)
-    if (!a.isScheduled()) a.play()
-  } else if (a.isScheduled()) a.stop()
 }

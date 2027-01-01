@@ -59,3 +59,9 @@ it('while somebody speaks in a scene, toasts leave the bottom to the words', () 
 it('with no card, both stand right over the tool bar', () => {
   expect([bottom(PILL, HELD), bottom(TOASTS, HELD)]).toEqual([196, 196])
 })
+
+it('a close-up of a scene: skipping goes up to the bar, clear of the faces', () => {
+  const skip = rules.filter((r) => r.selector === '.cl-ui[data-cinema] .cl-scene-skip')
+  expect(skip).toHaveLength(1)
+  expect(skip[0]!.values.get('top')).toBe('max(16px, env(safe-area-inset-top))')
+})

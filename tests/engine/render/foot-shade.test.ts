@@ -3,6 +3,7 @@ import { Euler, Group, Matrix4, Scene, Vector3, type InstancedMesh, type Object3
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Entities } from '../../../src/engine/ecs/Entities'
+import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import type { FootSpot } from '../../../src/engine/models/footPlacement'
@@ -36,19 +37,20 @@ describe('the soles of real files', () => {
 })
 
 describe('how dark it is under a foot', () => {
+  const { footShadeSun: TAKES } = EngineConfigSchema.parse({}).render.characters
   it('is as dark as told under one with the weight on it, and lighter as that goes or the foot rises', () => {
-    expect(footShade(1, 0, 0, 0.35)).toBeCloseTo(0.35)
-    expect(footShade(0.5, 0, 0, 0.35)).toBeLessThan(0.35)
-    expect(footShade(1, 0.1, 0, 0.35)).toBeLessThan(0.35)
-    expect(footShade(0, 0, 0, 0.35)).toBe(0)
-    expect(footShade(1, 1, 0, 0.35)).toBe(0)
-    expect(footShade(1, 0, 0, 0)).toBe(0)
+    expect(footShade(1, 0, 0, 0.35, TAKES)).toBeCloseTo(0.35)
+    expect(footShade(0.5, 0, 0, 0.35, TAKES)).toBeLessThan(0.35)
+    expect(footShade(1, 0.1, 0, 0.35, TAKES)).toBeLessThan(0.35)
+    expect(footShade(0, 0, 0, 0.35, TAKES)).toBe(0)
+    expect(footShade(1, 1, 0, 0.35, TAKES)).toBe(0)
+    expect(footShade(1, 0, 0, 0, TAKES)).toBe(0)
   })
 
   it('is darker without the sun than in it, where the real shadow is', () => {
-    expect(footShade(1, 0, 1, 0.35)).toBeLessThan(footShade(1, 0, 0.5, 0.35))
-    expect(footShade(1, 0, 0.5, 0.35)).toBeLessThan(footShade(1, 0, 0, 0.35))
-    expect(footShade(1, 0, 1, 0.35)).toBeGreaterThan(0)
+    expect(footShade(1, 0, 1, 0.35, TAKES)).toBeLessThan(footShade(1, 0, 0.5, 0.35, TAKES))
+    expect(footShade(1, 0, 0.5, 0.35, TAKES)).toBeLessThan(footShade(1, 0, 0, 0.35, TAKES))
+    expect(footShade(1, 0, 1, 0.35, TAKES)).toBeGreaterThan(0)
   })
 
   it('takes the noon for sunny and the moon for none', () => {
@@ -60,6 +62,7 @@ describe('how dark it is under a foot', () => {
 
 const RADIUS = 0.38
 const OPACITY = 0.34
+const KNOBS = { strength: 0.35, sunTakes: 0.3, round: 0.4 }
 const spot = (x: number, more: Partial<FootSpot> = {}): FootSpot => ({ x, y: 0, z: 0, yaw: 0, pitch: 0, length: 0.3, press: 1, height: 0, ...more })
 
 /** One figure on flat ground in the real renderer; the soft shadows it drew, one after another. */
@@ -122,7 +125,7 @@ describe('the shades under a figure', () => {
 
   it('are one under each foot and a faint round one for a skinned one', () => {
     const { renderer, shades } = stage({ soles: [spot(-0.1), spot(0.1, { y: 0.5 })] })
-    renderer.feet.strength = 0.35
+    Object.assign(renderer.feet, KNOBS)
     const all = shades()
     const feet = all.filter((s) => s.foot)
     const round = all.filter((s) => !s.foot)
@@ -142,11 +145,11 @@ describe('the shades under a figure', () => {
         .map((s) => [s.foot, s.alpha]),
     ).toEqual([[false, expect.closeTo(OPACITY)]])
     const half = stage({ soles: [spot(-0.1, { press: 0 }), spot(0.1)] })
-    half.renderer.feet.strength = 0.35
+    Object.assign(half.renderer.feet, KNOBS)
     const round = (s: ReturnType<typeof stage>) => s.shades().find((one) => !one.foot)!.alpha
     expect(round(half)).toBeCloseTo(OPACITY * 0.7)
     const sits = stage({ soles: [spot(-0.1, { press: 0 }), spot(0.1, { press: 0 })] })
-    sits.renderer.feet.strength = 0.35
+    Object.assign(sits.renderer.feet, KNOBS)
     expect(sits.shades().map((s) => s.alpha)).toEqual([expect.closeTo(OPACITY)])
     const off = stage({ soles: [spot(-0.1), spot(0.1)] })
     off.renderer.feet.strength = 0
@@ -182,7 +185,7 @@ describe('the shades under a figure', () => {
         [spot(-0.1, { press: 0.5, z: 0.2 }), spot(0.1, { press: 0.5, z: -0.2 })],
       ] as const) {
         const { renderer, shades } = stage({ soles: [one, other] })
-        renderer.feet.strength = 0.35
+        Object.assign(renderer.feet, KNOBS)
         renderer.feet.sun = sun
         const drawn = shades()
         const sum = (all: typeof drawn) => {
@@ -198,7 +201,7 @@ describe('the shades under a figure', () => {
 
   it('lie on the snow, not under it with the feet that sink in', () => {
     const { renderer, shades } = stage({ soles: [spot(-0.1, { y: 0.25 }), spot(0.1, { y: 0.25 })] })
-    renderer.feet.strength = 0.35
+    Object.assign(renderer.feet, KNOBS)
     renderer.lift = () => 0.3
     renderer.stand = () => 0.25
     for (const s of shades()) expect(s.at.y).toBeCloseTo(0.325)
@@ -206,7 +209,7 @@ describe('the shades under a figure', () => {
 
   it('lie along the foot on the slope under it', () => {
     const { renderer, shades } = stage({ soles: [spot(0, { yaw: 0.7, pitch: 0.3 }), spot(1, { press: 0 })] })
-    renderer.feet.strength = 0.35
+    Object.assign(renderer.feet, KNOBS)
     const [foot] = shades().filter((s) => s.foot)
     const ahead = new Vector3(0, 0, 1).transformDirection(foot!.m)
     const want = new Vector3(0, 0, 1).applyEuler(new Euler(-0.3, 0.7, 0, 'YXZ'))

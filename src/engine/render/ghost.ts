@@ -58,7 +58,7 @@ const AHEAD = `{
 #include <logdepthbuf_vertex>`
 
 type Look = { color: string; opacity: number }
-type GhostOf = { material: MeshBasicMaterial; uniform: { value: { x: number; y: number } }; nodes: number; color: string; opacity: number }
+type GhostOf = { material: MeshBasicMaterial; uniform: { value: { x: number; y: number } }; nodes: number; parts: number; color: string; opacity: number }
 
 export class Ghosts {
   /** Are they drawn (not while the camera films a scene)? */
@@ -78,7 +78,9 @@ export class Ghosts {
   frame(view: Object3D, look: Look, feet: number, check: boolean): void {
     let g = view.userData.ghost as GhostOf | undefined
     if (!g) view.userData.ghost = g = this.make()
-    if (g.nodes === 0 || check) {
+    // (a body that has just come is not drawn without the stencil first: that is another pipeline, and the frame waits for it)
+    if (g.nodes === 0 || g.parts !== view.children.length || check) {
+      g.parts = view.children.length
       const nodes = countNodes(view)
       if (g.nodes !== nodes) {
         this.attach(view, g.material)
@@ -126,7 +128,7 @@ export class Ghosts {
     }
     const key = material.customProgramCacheKey()
     material.customProgramCacheKey = () => key + '|ghost'
-    return { material, uniform, nodes: 0, color: '', opacity: 0 }
+    return { material, uniform, nodes: 0, parts: 0, color: '', opacity: 0 }
   }
 
   /** A see-through copy of each mesh that has none yet, drawn only where the real one is hidden (depth test inverted). */

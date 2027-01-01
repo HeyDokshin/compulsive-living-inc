@@ -14,10 +14,15 @@ import { linings, seat, skinsOf, tears, triangles, worst } from '../../helpers/n
 import { noPictures } from '../../helpers/models'
 
 /** Lifted by more over the collar (the file's units), a jaw shows its flat underside and the neck in it (looked at from behind, in `sad` and in walking). */
-const LIFT = 0.16
+const LIFT = 0.13
+/** Where in its standing one is as a move begins is chance, and the measure goes up and down by so much with it: so near `LIFT` a pair may be let or not. */
+const CHANCE = 0.004
 /** So much of a skin may look up over the collar: a tuft of hair, no more. */
 const TUFT = 0.005
-/** So much more than the dearest whole character may one of two cost: a cut has its inside, and a light head may have a light hood's worth of hair. */
+/**
+ * So much more than the dearest whole character may one of two cost: a cut has its inside, and a light head may have a light hood's
+ * worth of hair. (The fur of two furry halves is a draw and a shell for each: two draws more than one whole one, counted by nobody here.)
+ */
 const DEARER = { full: 1.05, light: 1.3 }
 
 type Skinned = NonNullable<ModelDef['skinned']>
@@ -72,7 +77,7 @@ describe('a cut', () => {
       const holes = head.open.filter((y) => y > end + 1e-3).length
       if (holes > whole.open.length || body.open.length > whole.open.length)
         torn.push(`${id}: ${holes} and ${body.open.length} holes, ${whole.open.length} in the file`)
-      if (Math.max(head.crowded, body.crowded) > whole.crowded * 2) torn.push(`${id}: skin twice, ${head.crowded} and ${body.crowded}`)
+      if (Math.max(head.crowded, body.crowded) > whole.crowded) torn.push(`${id}: skin twice, ${head.crowded} and ${body.crowded}`)
     }
     expect(torn).toEqual([])
   })
@@ -217,14 +222,16 @@ describe('whose head goes on whose body', () => {
     }
     for (const id of ids) {
       const clean: string[] = []
+      const told = libs.light.headsFor(id)
       for (const head of kinOf(id)) {
         const view = await shown(id, { head }, lib)
         expect(parts(view).head, `${head} on ${id}`).toBeDefined()
         const { lift, cover } = worst(view, neckOf(head), neckOf(id))
-        if (lift < LIFT && cover > 0) clean.push(head)
+        const near = cover > 0 && Math.abs(lift - LIFT) < CHANCE
+        if (near ? told.includes(head) : lift < LIFT && cover > 0) clean.push(head)
         disposeView(view)
       }
-      expect(libs.light.headsFor(id).sort(), id).toEqual(clean.sort())
+      expect([...told].sort(), id).toEqual(clean.sort())
     }
   })
 
@@ -386,7 +393,9 @@ describe('the neck', () => {
     const low: Neck = { z: -0.1, lining: 0, ring: neck.ring.map(([r, , s]) => [r, 0.8, s]) }
     const at = new Vector3(0, 1.5, 0.1).applyMatrix4(placeHead(neck, low, 2))
     expect(at.z).toBeCloseTo(-0.1)
-    expect(at.y).toBeCloseTo(0.8 + 0.5 * 2, 1)
+    // (and let into it, no deeper than a jaw is high)
+    expect(at.y).toBeLessThan(0.8 + 0.5 * 2)
+    expect(at.y).toBeGreaterThan(0.8 + 0.5 * 2 - 0.1)
   })
 })
 

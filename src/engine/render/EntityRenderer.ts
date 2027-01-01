@@ -1,6 +1,5 @@
 import type { SceneUniforms } from './SceneUniforms'
-import { FinishMaterials } from '../models/finishMaterial'
-import { BoxGeometry, Group, Mesh, MeshLambertMaterial, type Object3D, type Scene } from 'three'
+import { Group, type Object3D, type Scene } from 'three'
 import type { FootLanding } from '../models/footPlacement'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
@@ -8,13 +7,17 @@ import { countNodes, Ghosts } from './ghost'
 import type { Entities } from '../ecs/Entities'
 import { ArrivingViews } from './ArrivingViews'
 import type { ModelLibrary } from '../models/ModelLibrary'
-import { ownBuild, type SkinnedAnim } from '../models/SkinnedLibrary'
+import type { PictureSet } from '../models/pictures'
+import type { SkinnedAnim } from '../models/SkinnedLibrary'
 import type { Entity, ModelSpec, TickContext } from '../types'
 import type { VoxelWorld } from '../world/VoxelWorld'
 import { BlobBatch, ModelBatches, type PartTilt, type Prop } from './Batches'
 import { makeBlobTexture } from './blobTexture'
+import { CloseLook } from './closeLook'
 import { EntityMotion } from './EntityMotion'
 import { EntityOffsets, widthAt } from './EntityOffsets'
+import { EntityViews } from './EntityViews'
+import { modelQuery, neverCulled, placedQuery, playerQuery, walkerQuery } from './entityQueries'
 import { PartTurns } from './PartTurns'
 import { isFarCharacter, lodReach, TREE_LOD_DISTANCE } from './lod'
 import { advanceLeaves, advanceLod, type LodState } from './lodTransition'
@@ -25,7 +28,6 @@ import { HiddenHead } from './ownHead'
 import { animOf, PlacedCharacters, type RoundShade } from './PlacedCharacters'
 import { Sightline } from './Sightline'
 import { StandIns } from './StandIns'
-import { stylize } from './style'
 import { FootSurfaces } from './FootGround'
 import { FootShades } from './footShade'
 import { Shown } from './shownIn'
@@ -52,9 +54,7 @@ export class EntityRenderer {
   private turns = new PartTurns()
   /** Things drawn away from where they are (a fruit on its way down). */
   private offsets = new EntityOffsets()
-  private boxGeometries = new Map<string, BoxGeometry>()
-  private boxFinishes = new FinishMaterials()
-  private boxMaterials = new Map<string, MeshLambertMaterial>()
+  private readonly views: EntityViews
   /** Characters show through what hides them. */
   readonly ghosts: Ghosts
   /** Characters who are objects of a room and no entities. */
@@ -68,13 +68,14 @@ export class EntityRenderer {
   private unsubRemoved: () => void
 
   constructor(
-    private uniforms: SceneUniforms,
+    uniforms: SceneUniforms,
     private scene: Scene,
     private entities: Entities,
     private library: ModelLibrary,
     /** The world being drawn (the ground under blob shadows). */
     public world: VoxelWorld,
   ) {
+    this.views = new EntityViews(uniforms, library)
     this.ghosts = new Ghosts(uniforms)
     this.worn = new WornWeather(uniforms.weather)
     this.models = modelQuery(entities)
@@ -84,6 +85,10 @@ export class EntityRenderer {
     this.blobs = new BlobBatch(uniforms, scene, makeBlobTexture())
     this.batches = new ModelBatches(uniforms, scene, library)
     this.rooms = new PlacedCharacters(scene, library)
+    // (someone's other head can be read at last)
+    library.skinned.renew = (view) => {
+      for (const e of this.placed) if (e.view === view) return this.refresh(e)
+    }
     this.waiting.visible = false
     scene.add(this.waiting)
     // things leave softly: the view shrinks away instead of vanishing
@@ -153,7 +158,7 @@ export class EntityRenderer {
   private readonly arriving = new ArrivingViews()
   private leaving = new LeavingViews(disposeView)
   /** Characters on their way to another file. */
-  private readonly standIns = new StandIns()
+  private readonly standIns = new StandIns((e, body, dt) => void this.live(body, dt, !!e.biped, this.onFeet(e, !!e.view?.userData.away)))
   /** Who takes a thing that goes (`leaveTo`). */
   private leavingTo = new WeakMap<Entity, Entity>()
   /** Is an entity at (x, z) drawn? (inside a room only that room's things are) */
@@ -165,6 +170,8 @@ export class EntityRenderer {
    * Renderer on the island; null: all of it in both (a room, where mirrors look outside the picture).
    */
   shownIn: ((x: number, y: number, z: number, r: number) => number) | null = null
+  /** How closely the camera looks at each (aimed by the Renderer). */
+  readonly close = new CloseLook()
   /** How far the drawn ground is above the blocks at (x, z) (snow): things stand on it. */
   lift: (x: number, z: number, y?: number) => number = () => 0
   /** …and for one who stands on their feet: a little way down in the snow; and who is told of their every step. */
@@ -261,7 +268,7 @@ export class EntityRenderer {
         }
       }
       if (!e.view && !batched) {
-        const view = this.create(spec, this.turns.of(e))
+        const view = this.create(spec, this.turns.of(e), !e.player)
         this.scene.add(view)
         this.entities.world.addComponent(e, 'view', view)
         if (!this.seen.has(e)) {
@@ -334,7 +341,7 @@ export class EntityRenderer {
             this.lamps.add(x + c * l.x + s * l.z, y + l.y, z - s * l.x + c * l.z, l.r, l.g, l.b, l.intensity * glow, l.reach)
       }
       const dist = Math.hypot(x - this.focusX, z - this.focusZ)
-      const anim = view && this.live(view, dist, ctx.dt, !!e.biped, !away && e.biped?.action?.name !== 'climb')
+      const anim = view && this.live(view, ctx.dt, !!e.biped, this.onFeet(e, away))
       const tilt = this.tilts.get(e)
       if (batched) {
         const previous = this.farMeshes.get(e)
@@ -385,13 +392,24 @@ export class EntityRenderer {
     const { x, y, z } = who.position
     this.worn.step(who, who, x, y, z, this.dt, this.world, (this.frame + index) % 15 === 0)
     if (!this.inView(x, y, z, DEFAULT_RADIUS)) return
-    const anim = this.live(who, Math.hypot(x - this.focusX, z - this.focusZ), this.dt, true, true)
+    const anim = this.live(who, this.dt, true, true)
     this.shadeUnder(shade, anim, x, y, z, y)
   }
 
-  /** A frame of a character's body, so far from the middle of the view: its fur, its moves; one who `walks` has its feet on the ground, if it `stands` on it now. */
-  private live(view: Object3D, dist: number, dt: number, walks: boolean, stands: boolean): SkinnedAnim | undefined {
+  /** Neither off its place (`away`) nor on a ladder. */
+  private onFeet(e: Entity, away: boolean): boolean {
+    return !away && e.biped?.action?.name !== 'climb'
+  }
+
+  /** A frame of a character's body where it is: its fur, its moves; one who `walks` has its feet on the ground, if it `stands` on it now. */
+  private live(view: Object3D, dt: number, walks: boolean, stands: boolean): SkinnedAnim | undefined {
+    const dist = Math.hypot(view.position.x - this.focusX, view.position.z - this.focusZ)
     furOf(view)?.at(dist)
+    const pictures = view.userData.pictures as readonly PictureSet[] | undefined
+    if (pictures) {
+      const pixels = this.close.at(view.position)
+      for (const set of pictures) set.seenAt(pixels)
+    }
     const anim = animOf(view)
     if (!anim) return undefined
     const far = isFarCharacter(dist, this.lodDistance)
@@ -509,35 +527,9 @@ export class EntityRenderer {
     this.waiting.clear()
   }
 
-  create(spec: ModelSpec, turned?: readonly string[]): Object3D {
-    if (spec.shape === 'voxel' && spec.ref) return this.library.createVoxel(spec.ref, { ...spec, weather: true, turned })
-    // (till its file is there, or for good if there is none, a character is an empty view over its soft shadow)
-    if (spec.shape === 'skinned') {
-      return this.library.skinned.create(spec.ref ?? '', {
-        dye: spec,
-        head: spec.head,
-        ...ownBuild(spec),
-        part: (slot) => {
-          const id = spec.wear?.[slot]
-          if (id) return this.library.createVoxel(id, { scale: 1, palette: spec.palette, finish: spec.clothing?.[slot] })
-        },
-      })
-    }
-    if (spec.shape === 'rig' && spec.ref) return this.library.createRig(spec.ref, spec)
-    const [w, h, d] = spec.size
-    const gKey = `${w}x${h}x${d}:${spec.anchor}`
-    let geo = this.boxGeometries.get(gKey)
-    if (!geo) {
-      geo = new BoxGeometry(w, h, d)
-      geo.userData.shared = true
-      if (spec.anchor === 'bottom') geo.translate(0, h / 2, 0)
-      this.boxGeometries.set(gKey, geo)
-    }
-    let mat = this.boxMaterials.get(spec.color)
-    if (!mat) this.boxMaterials.set(spec.color, (mat = stylize(this.uniforms, new MeshLambertMaterial({ color: spec.color }), { weather: true })))
-    const mesh = new Mesh(geo, this.boxFinishes.get(mat, spec.finish))
-    mesh.castShadow = mesh.receiveShadow = true
-    return mesh
+  /** What a `model` looks like, by itself (`EntityViews.make`). */
+  create(spec: ModelSpec, turned?: readonly string[], passing?: boolean): Object3D {
+    return this.views.make(spec, turned, passing)
   }
 
   /** A soft round shadow on the ground (or raised snow slab) under (x, y, z): this `share` of it. */
@@ -567,11 +559,7 @@ export class EntityRenderer {
     this.arriving.clear()
     this.batches.dispose()
     this.blobs.dispose()
-    for (const g of this.boxGeometries.values()) g.dispose()
-    this.boxGeometries.clear()
-    for (const m of this.boxMaterials.values()) m.dispose()
-    this.boxMaterials.clear()
-    this.boxFinishes.clear()
+    this.views.dispose()
     this.ghosts.dispose()
   }
 }
@@ -586,12 +574,3 @@ const DEFAULT_RADIUS = 3.5
 
 /** …and so far beyond the edge of the picture (blocks). */
 const AHEAD = 16
-
-const placedQuery = (entities: Entities) => entities.world.with('transform')
-const walkerQuery = (entities: Entities) => entities.world.with('biped', 'transform', 'view')
-const modelQuery = (entities: Entities) => entities.world.with('model')
-const playerQuery = (entities: Entities) => entities.world.with('player', 'transform')
-
-function neverCulled(o: Object3D): void {
-  o.frustumCulled = false
-}

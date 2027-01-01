@@ -10,11 +10,13 @@ import wardrobe from '../../../src/plugins/wardrobe'
 import type { EditorProps } from '../../../src/plugins/wardrobe/editor'
 import type { Entity } from '../../../src/sdk'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
-import { MODELS, OPTIONS } from './choices'
+import { upgrade, type Saver } from '../../helpers/saves'
+import released from '../../fixtures/heroes-0.99.0.json'
+import { mend } from '../../../src/plugins/wardrobe/outfit'
+import { MODELS, OPTIONS, STOCK } from './choices'
 
 type System = { id: string; run(ctx: { dt: number; time: number }): void }
 type Window = { id: string; closable(): boolean; component(): { props: EditorProps } }
-type Saver = { version: number; schema: { parse(d: unknown): never }; save(): unknown; load(d: never): void }
 
 const STUDIO = 'wardrobe:studio'
 
@@ -25,7 +27,7 @@ function withWardrobe() {
   const systems: System[] = []
   const windows: Record<string, Window> = {}
   const moves: Array<{ to: string | null; who: Entity }> = []
-  const savers: Saver[] = []
+  const savers: Array<Saver & { schema: { parse(d: unknown): never } }> = []
   const data = { has: true }
   let saved = 0
   const interiors = {
@@ -48,7 +50,7 @@ function withWardrobe() {
     interiors,
     ui,
     save: {
-      register: (s: Saver) => void savers.push(s),
+      register: (s: (typeof savers)[number]) => void savers.push(s),
       get hasData() {
         return data.has
       },
@@ -69,7 +71,7 @@ function withWardrobe() {
     interiors.current = room
     g.events.emit('interior:changed', { id: room } as never)
   }
-  return { ...g, me, ui, windows, moves, play, frame, walkIn, saver: savers[0]!, data, saved: () => saved }
+  return { ...g, me, ui, windows, systems, moves, play, frame, walkIn, saver: savers[0]!, data, saved: () => saved }
 }
 
 describe('wardrobe plugin', () => {
@@ -127,7 +129,7 @@ describe('wardrobe plugin', () => {
     it('in a body nobody has now (a mod was switched off) gets the first there is, and keeps on what fits it', () => {
       const look = { palette: { h: '#8fd3c0', Q: '#112233' }, wear: { hat: 'worn:beret', wrap: 'mod:gone' }, face: { lashes: 3 } }
       expect(back({ ...plain, ref: 'mod:gone', ...look })).toEqual({
-        ...{ ...plain, ref: 'player:boy', palette: { h: '#8fd3c0' }, clothing: {}, wear: { hat: 'worn:beret' } },
+        ...{ ...plain, ref: 'player:boy', palette: { h: '#8fd3c0' }, clothing: {}, wear: { hat: 'worn:beret' }, face: { lashes: 3 } },
       })
     })
 
@@ -164,7 +166,7 @@ describe('wardrobe plugin', () => {
     closet.mix('#000007')
     expect(closet.colors.value).toEqual(['#000007', '#000008', '#000006', '#000005', '#000004', '#000003'])
     const saved = JSON.parse(JSON.stringify(g.saver.save()))
-    expect([g.saver.version, saved]).toEqual([1, { outfits: closet.outfits.value, colors: closet.colors.value }])
+    expect([g.saver.version, saved]).toEqual([2, { outfits: closet.outfits.value, colors: closet.colors.value }])
 
     const next = withWardrobe()
     next.saver.load(next.saver.schema.parse(saved))
@@ -174,6 +176,29 @@ describe('wardrobe plugin', () => {
     next.data.has = false
     next.events.emit('session:started', {} as never)
     expect([mine.outfits.value, mine.colors.value]).toEqual([[], []])
+  })
+
+  it('outfits from before heads were chosen are as they were; a head, the size of a pattern and a patch go through a save', () => {
+    const outfit = { skin: 'player:curly', palette: { h: '#8fd3c0' }, clothing: {}, wear: { hat: 'worn:beret' } }
+    const old = { outfits: [{ id: 2, name: 'Морской', outfit }], colors: ['#123456'] }
+    const cloth = { quality: 'patterned', color: '#112233', pattern: 'dots', size: 'large' }
+    const now = { ...old, outfits: [{ id: 1, name: '', outfit: { ...outfit, head: 'player:professor', clothing: { t: cloth, backPatch: cloth } } }] }
+    for (const [data, version] of [
+      [old, 1],
+      [now, 2],
+    ] as const) {
+      const g = withWardrobe()
+      g.saver.load(g.saver.schema.parse(upgrade(g.saver, JSON.parse(JSON.stringify(data)), version)))
+      expect(JSON.parse(JSON.stringify(g.saver.save()))).toEqual(data)
+    }
+  })
+
+  it('outfits kept in 0.99.0 are read and can be put on whole', () => {
+    const { version, data } = released.closet
+    const g = withWardrobe()
+    g.saver.load(g.saver.schema.parse(upgrade(g.saver, structuredClone(data), version)))
+    expect([version, JSON.parse(JSON.stringify(g.saver.save()))]).toEqual([1, data])
+    for (const { outfit } of data.outfits) expect(mend(outfit, STOCK)).toEqual({ outfit, whole: true })
   })
 
   it('a mood and a walk on the spot last while the window is open', () => {
@@ -195,5 +220,38 @@ describe('wardrobe plugin', () => {
     g.me.biped!.speed = 0
     g.frame()
     expect([g.me.biped!.speed, moods.at(-1)]).toEqual([0, 'neutral'])
+  })
+
+  it('an evening is tried on where one stands, by day; it goes with the window, and by night there is none', () => {
+    const g = withWardrobe()
+    const { trying } = g.windows['wardrobe:editor']!.component().props
+    const lamp = (isNight = false) =>
+      g.hooks.run(
+        'light:adjust',
+        {
+          sun: new THREE.Color('white'),
+          sunIntensity: 2,
+          sky: new THREE.Color('white'),
+          ground: new THREE.Color('white'),
+          ambient: 1,
+          background: new THREE.Color('white'),
+          dir: [0, 1, 0],
+          isNight,
+          gloom: 0,
+        },
+        { hour: 12 },
+      )
+    const draw = () => g.systems.find((s) => s.id === 'studio')!.run({ dt: 1, time: 0 })
+    draw()
+    expect([lamp().ambient, trying.light]).toEqual([1, 'here'])
+    trying.evening.value = true
+    draw()
+    expect([lamp().ambient, lamp().sunIntensity]).toEqual([0.5, 1])
+    expect(lamp().sky.getHexString()).not.toBe('ffffff')
+    expect([lamp(true).ambient, trying.light]).toEqual([1, null])
+    g.events.emit('ui:opened', { id: 'wardrobe:editor' } as never)
+    g.events.emit('ui:closed', { id: 'wardrobe:editor' } as never)
+    draw()
+    expect(lamp().ambient).toBe(1)
   })
 })

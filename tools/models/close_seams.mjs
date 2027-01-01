@@ -128,7 +128,7 @@ function comb(path, lightPath) {
   const [was, whole, lightWas] = [readSkin(file), readSkin(file), readSkin(lightFile)]
   closeSeams(whole)
   console.log(
-    closeWide(whole, inCoat),
+    closeWide(whole, inCoat).holes,
     'holes in the coat closed,',
     smoothSeams(whole, (...point) => !inCoat(...point)),
     'corners at seams turned',

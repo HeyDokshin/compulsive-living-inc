@@ -6,9 +6,9 @@
 // Nothing is written until all of it has worked. Sleeves, mouth and pictures (sleeves.mjs, shut_mouth.mjs,
 // skin_pictures.mjs) are up to each character and come after.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { packSkin, unpackGlb } from './pack_glb.mjs'
 
@@ -26,6 +26,8 @@ if (!key || !out?.endsWith('.glb') || out.endsWith('_light.glb') || positionals.
   throw new Error('usage: node tools/models/fit_character.mjs key out.glb --python <python with bpy> [--triangles 16000] [--light 5000]')
 const table = JSON.parse(readFileSync(TABLE, 'utf8'))
 if (!Object.hasOwn(table, key)) throw new Error(`fit_character: no ${key} in ${TABLE}`)
+// (two runs of Blender would be for nothing)
+if (!existsSync(dirname(resolve(out)))) throw new Error(`fit_character: no folder ${dirname(resolve(out))}`)
 /** The light copy's boxes in the file's units: there y is up and the front is +z, in the table z is up and the front is -y. */
 const kept = (table[key].keepLight ?? []).map((/** @type {number[]} */ [x0, x1, y0, y1, z0, z1]) => `--keep=${[x0, x1, z0, z1, -y1, -y0]}`)
 /** A bare name is looked for among the commands, a path is taken from where this was called. */
@@ -42,7 +44,7 @@ try {
   ])
   for (const [file, target, picture] of files) {
     // the table's sources are named from the root of the project
-    const args = ['-I', join(TOOLS, 'rig_fit.py'), '--', rig, TABLE, key, file, String(target), String(picture), '--plain']
+    const args = ['-I', join(TOOLS, 'rig_fit.py'), '--', rig, TABLE, key, file, String(target), String(picture)]
     execFileSync(python, args, { cwd: ROOT, stdio: 'inherit' })
     writeFileSync(file, packSkin(readFileSync(file)))
   }

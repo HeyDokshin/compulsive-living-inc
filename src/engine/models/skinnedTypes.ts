@@ -4,6 +4,7 @@ import type { ModelDef } from './defs'
 import type { GaitOwn } from './gaitLayer'
 import type { Neck } from './neckCut'
 import type { Halves } from './otherHead'
+import type { Headroom } from './headroom'
 import type { Overlay } from './moves'
 import type { PictureSet } from './pictures'
 import type { Fist } from './fist'
@@ -47,6 +48,8 @@ export interface SkinnedAnim {
    * really goes (blocks/s), which the steps keep to; without it, as fast as the clip was made for. `back`: backwards.
    */
   gait(speed: number, ground?: number, back?: boolean): void
+  /** From now on goes, sits, holds on and looks as `other` was last told to (its own file is still on its way). */
+  mimic(other: SkinnedAnim): void
   /** Something to glance toward while idle, in world space. Null resumes idle glances. */
   gaze(target: Readonly<{ x: number; y: number; z: number }> | null): void
   /**
@@ -69,6 +72,8 @@ export interface SkinnedAnim {
   jar(degrees: number, hold: number): void
   /** The soles slide along with the body instead of standing where they stepped (a skid, ice). */
   slide(on: boolean): void
+  /** How high its hips are over its feet as it sits (blocks; the same however tall its own `build` makes it): so far under a seat it is put. 0 while its file loads. */
+  readonly seat: number
   /** How tired one is (0…1): the back bent, the head down, over whatever else plays. */
   tire(share: number): void
   /** Something gladdens it (0…1): whoever has a tail wags it. Wears off by itself in 2.5 s. */
@@ -129,6 +134,8 @@ export interface Template {
   clips: Map<string, AnimationClip>
   /** Scale bringing the file's model to `height` world units. */
   scale: number
+  /** Of one with a `build.height`: so many times as tall as others of that model and `scale` (`sized` in `build.ts`). */
+  height?: number
   /** Height of the lowest bind-pose geometry in model units, and of the eyes. */
   sole: number
   eyeLevel: number
@@ -137,6 +144,16 @@ export interface Template {
   /** Where its head comes off, and the two sides once somebody has asked for one (null: it cannot be cut). */
   collar?: Neck
   halves?: Halves | null
+  /**
+   * What its moves with a hand in them are fitted to, how one is made for another's head (`room`), and what was made so, by whose
+   * head it is; null: hands or a head that could not be measured.
+   */
+  fitted?: {
+    room: Headroom
+    moves: readonly string[]
+    make(name: string, room: Headroom): AnimationClip
+    under: Map<string, Map<string, AnimationClip>>
+  } | null
   roles: Record<string, string>
   walkPace: number
   runPace: number

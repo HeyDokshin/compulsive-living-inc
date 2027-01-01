@@ -5,6 +5,7 @@ import { sides, softShare, type SoftPart } from './softParts.ts'
 /** What a skinned character is made of, in the order its material reads them (`render/skinSurface.ts`). */
 export const KINDS = ['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss'] as const
 const LAST_BARE = KINDS.indexOf('hair')
+const METAL = KINDS.indexOf('metal')
 
 export type Surfaces = NonNullable<NonNullable<ModelDef['skinned']>['surfaces']>
 
@@ -64,7 +65,8 @@ export const SAMPLED = 256
 /**
  * Tell the vertices what they are made of, by the colour of the picture there. Without a picture (or a list): plain cloth.
  * `plain`: draw all of it as plain cloth all the same (light characters). Which of them are bare, with no clothes over
- * them, is told in any case: skin, fur and hair near the collar go with the head (`render/skinSurface.ts`).
+ * them, is told in any case: skin, fur and hair near the collar go with the head (`render/skinSurface.ts`); so is metal, by
+ * −1 there, which a `plain` one does not shine as: no lid is drawn over the rim of glasses.
  */
 export function setKinds(geometry: BufferGeometry, picture: Texture | null, surfaces: Surfaces | undefined, plain = false): void {
   const at = geometry.getAttribute('position')
@@ -81,6 +83,7 @@ export function setKinds(geometry: BufferGeometry, picture: Texture | null, surf
       const o = (y * SAMPLED + x) * 4
       const kind = find(px[o]!, px[o + 1]!, px[o + 2]!, at.getY(i), at.getX(i), at.getZ(i))
       if (kind >= 0 && kind <= LAST_BARE) bare[i] = 1
+      if (plain && kind === METAL) bare[i] = -1
       if (kind >= 0 && !plain) data[kind >> 2]![i * 4 + (kind & 3)] = 255
     }
   }

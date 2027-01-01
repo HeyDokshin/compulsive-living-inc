@@ -5,6 +5,7 @@ import { SoftDrive } from '../../../src/engine/models/softDrive'
 import { SoftMotion } from '../../../src/engine/models/softMotion'
 import { addSoftBones, type Hanging, type SoftPart } from '../../../src/engine/models/softParts'
 import { cast, EVERYONE, type Actor } from '../../helpers/cast'
+import { modelsOf, PACKS } from '../../helpers/models'
 
 const DT = 1 / 60
 const DEG = 180 / Math.PI
@@ -228,6 +229,7 @@ describe('on the characters', () => {
 
   it('everyone with a tail wags it for joy, and none goes under the ground', async () => {
     const wagging: string[] = []
+    const mostOf = new Map(PACKS.flatMap((pack) => modelsOf(pack).map((m) => [m.id, m.skinned?.soft?.find((p) => p.wag)?.most] as const)))
     for (const a of await cast(EVERYONE, true, 1, { breath: 0, sway: 0, glance: 0 })) {
       a.anim.gait(0)
       a.play(1)
@@ -236,6 +238,12 @@ describe('on the characters', () => {
       const glad = watch(a)
       if (glad.most > calm.most + 5) wagging.push(a.id)
       expect(glad.deep, a.id).toBeLessThan(0.04)
+      const most = mostOf.get(a.id)
+      if (most) expect(glad.most, a.id).toBeLessThanOrEqual(most + 0.1)
+      // (…nor as they go, glad still)
+      a.anim.gait(1, 2.4)
+      a.anim.glad(1)
+      expect(watch(a).deep, `${a.id}, walking`).toBeLessThan(0.04)
     }
     // (whoever has a tail)
     expect(wagging.sort()).toEqual([

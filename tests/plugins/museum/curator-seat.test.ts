@@ -13,11 +13,20 @@ import type { Entity } from '../../../src/sdk'
 import { cast } from '../../helpers/cast'
 import { mount, walk } from '../../helpers/component'
 import { action, carried, clock, goInto, having, headlessIsland, hold, lawnOf, playerOf, savedOf, service } from '../../helpers/headlessIsland'
-import { hallPlan } from '../../helpers/museum'
+import { madeCorners } from '../../helpers/made'
+import { modelsOf } from '../../helpers/models'
+import { hallPlan, LAYOUTS } from '../../helpers/museum'
 
 const FISH_HALL = 'museum:hall_fish'
 const FIND = 'collection:crucian'
 const FRAME = 1 / 30
+/** How high the desk is (blocks). */
+const DESK = 1
+/** How tall a thing on a desk is (blocks). */
+const tall = (id: string): number => {
+  const def = modelsOf(id.split(':')[0]!).find((m) => m.id === id)!
+  return (def.made ? madeCorners(def).size[1] : def.mesh!.size) * def.scale
+}
 
 const frames = (g: HeadlessGame, seconds: number, ...systems: string[]) => {
   const run = systems.map((id) => g.scheduler.list().find((s) => s.id === id)!)
@@ -89,6 +98,20 @@ describe('Mira at the desk of the museum', () => {
     expect(miras(g)).toHaveLength(0)
   })
 
+  it('nothing as tall as her eyes stands on the desk: a talk is filmed along it, from either end', async () => {
+    const { desk, away } = LAYOUTS.find((l) => l.id === HALL_ID)!.props
+    expect(desk.length).toBeGreaterThan(0)
+    const { seat, hips } = HallConfig.parse({}).curator
+    const [mira] = await cast(['museum:mira'], true)
+    let eyes = 0
+    mira!.lib.eachEyes(({ height }) => (eyes = height))
+    const over = seat - hips + eyes - DESK
+    expect(over).toBeGreaterThan(0.2)
+    for (const { model } of [...desk, away!]) expect(tall(model), model).toBeLessThan(over)
+    // (what stood there once)
+    expect(tall('decor:table_lamp')).toBeGreaterThan(over)
+  })
+
   it.each([
     ['mira', HALL_ID, 'museum:curator'],
     ['kapa', 'administration:hall', 'administration:hall'],
@@ -133,7 +156,7 @@ describe('Mira at the desk of the museum', () => {
       }
       expect(mira.biped!.action).toBeNull()
     }
-    expect(once.mock.calls.map(([name]) => name)).toEqual(['seatedNod', 'seatedWaveL', 'seatedCheer'])
+    expect(once.mock.calls.map(([name]) => name)).toEqual(['writingNod', 'seatedWaveL', 'seatedCheer'])
     // (the pose was asked for at all, and had)
     expect(loop).toHaveBeenCalled()
     expect(loop.mock.results.every((r) => r.value === true)).toBe(true)
@@ -202,10 +225,10 @@ describe('Mira at the desk of the museum', () => {
   })
 
   it.each([
-    ['Mira', HALL_ID, 'museum:curator'],
-    ['Kapa', 'administration:hall', 'administration:hall'],
-    ['Tosha', 'shop:room', 'shop:shopRoom'],
-  ])('%s does not turn to the camera in a talk with somebody else', (_, room, system) => {
+    ['Mira', HALL_ID, 'museum:curator', () => miras(g)[0]!],
+    ['Kapa', 'administration:hall', 'administration:hall', () => having(g, 'visitor').find((e) => e.visitor!.id === 'kapa')!],
+    ['Tosha', 'shop:room', 'shop:shopRoom', () => service(g, 'shop:counter').keeper()!],
+  ] as const)('%s turns to the camera in a talk with her, and not in one with somebody else', (_, room, system, keeper) => {
     goInto(g, room)
     frames(g, 0.2, system)
     const talk = service(g, 'cutscene:talk')
@@ -216,6 +239,10 @@ describe('Mira at the desk of the museum', () => {
     talk.end()
     g.entities.despawn(other)
     expect(cheat).not.toHaveBeenCalled()
+    talk.begin(keeper())
+    frames(g, 0.2, system)
+    talk.end()
+    expect(cheat).toHaveBeenCalled()
     cheat.mockRestore()
   })
 

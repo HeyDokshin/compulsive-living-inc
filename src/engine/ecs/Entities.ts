@@ -17,6 +17,9 @@ import type { Registry } from '../registry/Registry'
 import type { EventBus } from '../events/EventBus'
 import type { Hooks } from '../events/Hooks'
 import { deepMerge } from '../util/objects'
+import { createLogger } from '../util/log'
+import { dropped } from './dropped'
+import { onOldRig } from '../save/skinnedBody'
 import type { Dispose } from '../util/disposables'
 
 import { tellOldPerson } from '../models/oldPerson'
@@ -35,14 +38,17 @@ export interface ComponentDef {
   was?: readonly string[]
 }
 
+const log = createLogger('entities')
+
 /** Components every entity may have, known to the engine. */
 const ENGINE_COMPONENTS: Array<Omit<ComponentDef, 'owner' | 'version'> & { version?: number }> = [
   { name: 'uid', persistent: true },
   { name: 'prefab', persistent: true },
   { name: 'name', persistent: true },
   { name: 'transform', schema: TransformSchema, persistent: true },
-  { name: 'model', schema: ModelSchema, persistent: true, version: 5, migrations: MODEL_MIGRATIONS },
+  { name: 'model', schema: ModelSchema, persistent: true, version: 7, migrations: MODEL_MIGRATIONS },
   { name: 'view', persistent: false },
+  { name: 'placed', persistent: false },
   { name: 'silhouette', schema: SilhouetteSchema, persistent: true },
   { name: 'blobShadow', schema: BlobShadowSchema, persistent: true },
   { name: 'blocker', schema: BlockerSchema, persistent: true },
@@ -60,6 +66,8 @@ export class Entities {
    */
   private given = new Set<string>()
   private nextUid = 1
+  /** What was said to be left out of a model: once of each field. */
+  private readonly told = new Set<string>()
 
   constructor(
     private prefabs: Registry<PrefabDef>,
@@ -108,14 +116,16 @@ export class Entities {
     return deepMerge(parent, structuredClone(def.components)) as Components
   }
 
-  /** Spawn from a prefab id (`player:player`) or from raw components. */
-  spawn(source: string | Components, overrides: Components = {}): Entity {
+  /** Spawn from a prefab id (`player:player`) or from raw components. `saved`: they are of a save, and what is spoilt in it is nobody's mistake. */
+  spawn(source: string | Components, overrides: Components = {}, { saved = false } = {}): Entity {
     const prefab = typeof source === 'string' ? source : undefined
     let comps: Components = typeof source === 'string' ? this.prefabComponents(source) : structuredClone(source)
     comps = deepMerge(comps, overrides)
     if (prefab) comps.prefab = prefab
     comps = this.hooks.run('entity:beforeSpawn', comps, { prefab })
+    const given = comps.model
     comps = this.validate(comps)
+    if (!saved) this.tellDropped(given, comps.model)
     comps.uid ??= this.nextUid++
     if (comps.uid >= this.nextUid) this.nextUid = comps.uid + 1 // restored from a save
     const entity = this.world.add(comps)
@@ -144,6 +154,17 @@ export class Entities {
     for (const e of [...this.world.entities]) this.despawn(e)
     this.undone.clear()
     this.given.clear()
+  }
+
+  /** Whoever wrote a model with a value it cannot have is told which. */
+  private tellDropped(given: unknown, kept: unknown): void {
+    // (a person of voxels is told of whole)
+    if (!given || onOldRig(given)) return
+    for (const field of dropped(given, kept)) {
+      if (this.told.has(field)) continue
+      this.told.add(field)
+      log.warn(`a spawned model has "${field}" as no model can have it: left out`)
+    }
   }
 
   private validate(comps: Components): Components {

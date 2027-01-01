@@ -46,6 +46,7 @@ export class ContentLoader {
     this.loadFiles(() => true)
     this.loadTextureImages()
     this.loadVoxModels()
+    this.loadPhotos()
     this.engineLoaded = true
     return [...this.loadedPacks]
   }
@@ -75,6 +76,7 @@ export class ContentLoader {
     this.loadFiles((p) => p === pack)
     this.loadTextureImages(pack)
     this.loadVoxModels(pack)
+    this.loadPhotos(pack)
   }
 
   private fail(pack: string, path: string, e: unknown): void {
@@ -150,6 +152,21 @@ export class ContentLoader {
       } catch (e) {
         log.error(`${path}:`, e)
       }
+    }
+  }
+
+  /** `content/<pack>/drawings/<name>.webp` (or `.png`) is the photo of drawing `<pack>:<name>`, whose size stands in the JSON. */
+  private loadPhotos(only?: string): void {
+    if (!this.registries.has('drawings')) return
+    const drawings = this.registries.get<RegistryEntry & { url?: string }>('drawings')
+    for (const [path, url] of Object.entries(this.assets)) {
+      const m = /content\/([a-z0-9_-]+)\/drawings\/([a-z0-9_/-]+)\.(?:webp|png)$/.exec(path)
+      if (!m) continue
+      const [, pack, name] = m
+      if (only && pack !== only) continue
+      const id = `${pack}:${name}`
+      if (drawings.has(id)) drawings.modify(id, (d) => ({ ...d, url }), ownerOf(pack!))
+      else this.fail(pack!, path, new Error(`no drawing "${id}" in drawings.json5`))
     }
   }
 

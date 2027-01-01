@@ -10,6 +10,8 @@ export class Loads {
   unread = 0
   /** There are some of either kind. */
   onLost: (() => void) | null = null
+  /** All that was asked for has come, and nobody lacks anything. */
+  onWhole: (() => void) | null = null
 
   /** Is it only that the file could not be had now? Then it is forgotten that it was asked for, and the next who wants it asks again. */
   isLost(error: unknown, forget: () => void): boolean {
@@ -36,5 +38,11 @@ export class Loads {
   private readonly end = (): void => {
     this.pending--
     this.done++
+    // (whoever asked for it says after this, and before that, whether it was lost)
+    if (!this.pending) queueMicrotask(this.whole)
+  }
+
+  private readonly whole = (): void => {
+    if (!this.pending && !this.lost && !this.unread) this.onWhole?.()
   }
 }

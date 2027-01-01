@@ -112,7 +112,6 @@ export function setupTourists(api: PluginApi, { cfg, defs, state, touch, dressOf
       model: modelIn(v, dress),
       biped: { speed: 0 },
       blobShadow: shadowOf(v),
-      ...(dress.prop ? { inventory: { slots: [{ id: dress.prop, count: 1 }], equipped: 0 } } : {}),
       blocker: { w: 1, d: 1, h: 2 },
       tourist: { id: v.id },
       ...(dress.prop ? { inventory: { slots: [{ id: dress.prop, count: 1 }], equipped: 0 } } : {}),

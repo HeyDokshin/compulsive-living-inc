@@ -15,6 +15,9 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ROWS, ROW_REACH, STEP, castRow } from './castRows.mjs'
+import { BEFORE, SCENES, picturesOf } from './castScenes.mjs'
+import { PLACES } from './castPlaces.mjs'
+import { installStage } from './castStage.mjs'
 import { bodiless } from './shotBodies.mjs'
 import { unknownNames } from './shotNames.mjs'
 
@@ -63,9 +66,10 @@ if (opts.layers && (!opts.living || opts.without === 'clouds')) throw new Error(
 if (opts.cloudOffset !== undefined && (!opts.living || !Number.isFinite(opts.cloudOffset))) throw new Error('--cloud-offset requires --living and a number')
 if (opts.dpr !== undefined && !(opts.dpr > 0 && opts.dpr <= 3)) throw new Error('Expected --dpr in (0, 3]')
 if ((opts.volume || opts.living) && opts.quality !== 'ultra') throw new Error('--volume and --living require --quality ultra')
-const strangers = unknownNames(opts.only ?? [], readFileSync(new URL(import.meta.url), 'utf8') + Object.keys(ROWS).map((name) => `'${name}'`))
+const listed = [...Object.keys(ROWS), ...[SCENES, PLACES].flatMap((all) => Object.entries(all).flatMap(([name, scene]) => [name, ...picturesOf(name, scene)]))]
+const strangers = unknownNames(opts.only ?? [], readFileSync(new URL(import.meta.url), 'utf8') + listed.map((name) => `'${name}'`))
 if (strangers.length) {
-  console.error(`[shots] no such pictures: ${strangers.join(', ')} (their names are in tools/shots.mjs and tools/castRows.mjs)`)
+  console.error(`[shots] no such pictures: ${strangers.join(', ')} (their names are in tools/shots.mjs and tools/cast*.mjs)`)
   process.exit(1)
 }
 const want = (name) => !opts.only || opts.only.has(name)
@@ -208,6 +212,7 @@ try {
 
   await settle(1200)
   await page.evaluate(() => globalThis.game.ui.close())
+  await page.evaluate(installStage)
 
   // Find deterministic landmarks on seed 7: player spawn, nearest shore, nearest tree, house.
   const skyViews = ['sky-clear', 'sky-fair', 'sky-cloudy', 'sky-dawn', 'sky-sunset', 'sky-wind']
@@ -574,7 +579,7 @@ try {
     let captured = false
     if (!meta.hud) {
       const b64 = await page.evaluate(async () => {
-        const blob = await globalThis.game.renderer.picture()
+        const blob = await (globalThis.__stage ?? globalThis.game.renderer).picture()
         if (!blob) return null
         return await new Promise((resolve) => {
           const reader = new FileReader()
@@ -617,6 +622,10 @@ try {
         g.ui.cinema.value = !hud
         const season = month >= 3 && month <= 5 ? 'spring' : month >= 6 && month <= 8 ? 'summer' : month >= 9 && month <= 11 ? 'autumn' : 'winter'
         g.events.emit('time:season', { season })
+        // (`seasons` shows another month while the clock stays in its own: no white breath in June on a winter's day)
+        const { config } = g
+        globalThis.__breath ??= config.get('puffs').breath.opacity
+        config.set('puffs', 'breath.opacity', season === 'winter' ? globalThis.__breath : 0)
       },
       { pos, zoom, hud, rotY, month },
     )
@@ -675,7 +684,7 @@ try {
   }
 
   /** A row of characters across the picture, facing the camera (tools/castRows.mjs). */
-  async function snapCast(name, { cast, hour, month, yaw, weather = 'clear', lamp = false }) {
+  async function snapCast(name, { cast, hour, month, yaw, turn: away = 0, weather = 'clear', lamp = false }) {
     const known = await page.evaluate(() => [...globalThis.game.models.all()].filter((m) => m.skinned).map((m) => m.id))
     const { figures, missing } = castRow(cast, new Set(known))
     if (missing.length) console.warn(`[shots] ${name}: no model yet, left out: ${missing.join(', ')}`)
@@ -696,14 +705,14 @@ try {
     ])
     await setupScene({ pos: spots.lawn, hour, month, zoom, weather, wait: 0 })
     await page.evaluate(
-      ({ at, figures, step, yaw, zoom, lamp, half }) => {
+      ({ at, figures, step, yaw, away, zoom, lamp, half }) => {
         const g = globalThis.game
         const turn = (yaw * Math.PI) / 180
         /** `along` blocks to the right in the picture, `near` blocks towards the camera. */
         const place = (along, near = 0) => {
           const x = at.x + Math.cos(turn) * along + Math.sin(turn) * near
           const z = at.z - Math.sin(turn) * along + Math.cos(turn) * near
-          return { x, y: g.world.surfaceY(Math.floor(x), Math.floor(z)), z, rotY: turn }
+          return { x, y: g.world.surfaceY(Math.floor(x), Math.floor(z)), z, rotY: turn + (away * Math.PI) / 180 }
         }
         const model = { size: [1, 1, 1], color: '#fff', anchor: 'bottom' }
         const end = ((figures.length - 1) / 2) * step
@@ -736,7 +745,7 @@ try {
         Object.assign(cam.shot, { yaw, pitch: 13, zoom, clip: 5 })
         cam.cut(true, 0.05)
       },
-      { at: spots.lawn, figures, step: STEP, yaw, zoom, lamp, half: ((12 / zoom) * opts.width) / opts.height },
+      { at: spots.lawn, figures, step: STEP, yaw, away, zoom, lamp, half: ((12 / zoom) * opts.width) / opts.height },
     )
     // (what a weather leaves on things takes seconds to gather; how deep the snow lies is known after that)
     await settle(weather === 'clear' ? 5000 : 12_000)
@@ -748,6 +757,43 @@ try {
       globalThis.game.renderer.iso.cut(false, 0.05)
     })
     await page.evaluate(tune, [...before, ...bugs])
+  }
+
+  /** What somebody does on the lawn, moment by moment (tools/castScenes.mjs). */
+  async function snapScene(name, scene) {
+    const names = picturesOf(name, scene)
+    if (![name, ...names].some(want)) return
+    console.log(`[shots] capturing ${name}`)
+    const { who, yaw = 45, pitch = 16, up = 0.7, hour = '10:00', month = 6, weather = 'clear', before = BEFORE, moments = [0], follows } = scene
+    // (all of them in the picture, on a phone's too)
+    const wide = 2 * Math.max(...who.map((f) => Math.abs(f.at[0]))) + 1.5
+    const zoom = follows ? scene.zoom : Math.min(scene.zoom, (24 * (opts.width / opts.height)) / wide)
+    const bugs = await sendBugsOff(spots.lawn)
+    const was = await page.evaluate(tune, [
+      ['events', 'force', 'none'],
+      ['meadow', 'blooms.per', 0],
+      ['meadow', 'blooms.border', 0],
+      ['puffs', 'breath.opacity', 0],
+      ['weather', 'blend', 0.5],
+      ['characters', 'idleEvery', 0],
+    ])
+    await setupScene({ pos: spots.lawn, hour, month, zoom, weather, wait: 0 })
+    const at = spots.lawn
+    await page.evaluate(({ who, at, yaw }) => void globalThis.__stage.put({ who, at, yaw }), { who, at, yaw })
+    await page.evaluate((view) => globalThis.__stage.camera(view), { at, yaw, pitch, zoom, up, follows })
+    await settle(0)
+    await page.evaluate((before) => {
+      const stage = globalThis.__stage
+      stage.ready()
+      stage.step(before)
+      stage.act()
+    }, before)
+    for (const [i, moment] of moments.entries()) {
+      await page.evaluate((seconds) => globalThis.__stage.step(seconds), moment - (moments[i - 1] ?? 0))
+      await recordShot(names[i], { scene: name, hour, month, weather, zoom, moment, hud: false })
+    }
+    await page.evaluate(() => globalThis.__stage.clear())
+    await page.evaluate(tune, [...was, ...bugs])
   }
 
   if (opts.only) {
@@ -979,6 +1025,36 @@ try {
     await snap('rain-memory-snow', { pos: spots.museum, hour: '13:00', month: 1, zoom: 3.4, wait: 3000, dried: 1 })
     // the characters with a trade between two neighbours: by day, by a lamp, against the sun, in the rain and in the snow
     for (const [name, row] of Object.entries(ROWS)) if (want(name)) await snapCast(name, row)
+    // …what they do on the lawn, and in the rooms, houses and boats of the island
+    for (const [name, scene] of Object.entries(SCENES)) await snapScene(name, scene)
+    for (const [name, place] of Object.entries(PLACES))
+      if ([name, ...picturesOf(name, place)].some(want)) {
+        console.log(`[shots] capturing ${name}`)
+        // (one that fails does not take the others with it)
+        try {
+          await place.take({
+            page,
+            cmd,
+            settle,
+            everybody,
+            setupScene,
+            shoot: (end, meta = {}) => recordShot(end ? `${name}-${end}` : name, { scene: name, ...meta }),
+            tune,
+            spots,
+          })
+        } catch (e) {
+          console.error(`[shots] ${name} FAILED:`, e)
+          process.exitCode = 1
+          await page.evaluate(() => {
+            const { game, __stage } = globalThis
+            game.ui.close()
+            game.renderer.iso.cut(false, 0.05)
+            __stage.run()
+            // (not waited for: it may be that very change that hangs)
+            if (game.interiors.current) void game.transit.change(__stage.player(), null)
+          })
+        }
+      }
     for (const [place, at] of dried) await snap(`rain-memory-${place}-1-rain`, { ...at, weather: 'rain', wait: 9000 })
     const scenes = {
       forest: { pos: forest, hour: '17:30', month: 5 },
@@ -1471,7 +1547,7 @@ try {
   }
   writeFileSync(resolve(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2))
   console.log(`Saved ${manifestShots.length} shots and manifest.json to ${outDir}`)
-  const passed = [...(opts.only ?? [])].filter((name) => !manifestShots.some((s) => s.name === name))
+  const passed = [...(opts.only ?? [])].filter((name) => !manifestShots.some((s) => s.name === name || s.scene === name))
   if (passed.length) {
     console.error(`[shots] asked for, but not taken: ${passed.join(', ')}`)
     process.exitCode = 1

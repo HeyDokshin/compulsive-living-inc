@@ -6,6 +6,7 @@ import { roofs } from './render/roofs'
 import type { Scheduler } from './loop/Scheduler'
 import { t } from './i18n/i18n'
 import { Input } from './input/Input'
+import { survivesLostCard } from './render/lostCard'
 import { Renderer } from './render/Renderer'
 import { sunHour } from './render/dayCycle'
 import { liftedFloor } from './render/FootGround'
@@ -129,7 +130,7 @@ export class Game extends GameCore {
       this.renderer.ticked()
     }
     this.materials = new MaterialService(this.materialDefs)
-    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs, this.drawings)
+    this.modelLibrary = new ModelLibrary(createSceneUniforms(), this.models, this.rigs, this.drawings, this.marks)
     // before the renderer: the canvas is made for the level the game will start at (the rest of the settings come at boot)
     this.config.setMany('engine', { 'style.postfx': startsWithPostfx() })
     this.renderer = new Renderer(this.modelLibrary.uniforms, container, this.engineConfig, this.entities, this.world.island, this.modelLibrary)
@@ -141,12 +142,7 @@ export class Game extends GameCore {
     const canvas = this.renderer.renderer.domElement
     this.input.attach(canvas)
     keepAsking(this)
-    canvas.addEventListener('webglcontextrestored', () => {
-      this.modelLibrary.pictures.readAgain()
-      // (nobody kept what the ground was drawn from)
-      this.renderer.island.reset()
-      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.reset()
-    })
+    survivesLostCard(canvas, this.renderer, this.modelLibrary.pictures)
     // (after that: what is dyed is dyed anew of the pictures as they are then)
     this.modelLibrary.skinned.dyer = this.dyes = new DyeBake(this.renderer.renderer)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)
@@ -160,8 +156,8 @@ export class Game extends GameCore {
     this.readBack = new ReadBack(this.renderer.renderer)
     this.iconRenderer = new IconRenderer(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack)
     this.icons.render = (id, palette, style, px, finish) => this.iconRenderer.draw(id, palette, style, px, finish)
-    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack, (spec) =>
-      this.renderer.entityRenderer.create(spec),
+    this.portraits = new Portraits(this.renderer.uniforms, this.renderer.renderer, this.modelLibrary, this.readBack, (spec, passing) =>
+      this.renderer.entityRenderer.create(spec, undefined, passing),
     )
     this.icons.figure = (spec, opts) => this.portraits.of(spec, opts)
     this.icons.view = (id, palette, finish) => this.iconRenderer.view(id, palette, finish)
@@ -461,6 +457,7 @@ export class Game extends GameCore {
     })
     this.models.onChange(() => this.scheduleModels())
     this.rigs.onChange(() => this.scheduleModels())
+    this.marks.onChange(() => this.scheduleModels())
     this.items.onChange(() => this.icons.clear())
 
     // Interaction effects declared in data: sound + particles at the target.

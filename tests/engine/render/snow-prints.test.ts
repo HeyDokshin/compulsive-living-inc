@@ -1,6 +1,7 @@
 /** The prints in the snow: which are kept, how they fill up, the window they are drawn in, who leaves them. */
 import { describe, expect, it } from 'vitest'
 import { DRAWN, placeWindow, PrintRing } from '../../../src/engine/render/printRing'
+import { VoxelWorld } from '../../../src/engine/world/VoxelWorld'
 import { DrawnGround } from '../../../src/engine/render/DrawnGround'
 import { SnowPrints } from '../../../src/engine/render/SnowPrints'
 import { createSceneUniforms } from '../../../src/engine/render/SceneUniforms'
@@ -142,12 +143,16 @@ describe('feet on the drawn ground', () => {
   const ground = (snow: number) => {
     const pressed: number[][] = []
     const prints = { sink: (d: number) => Math.min(0.05, d * 0.6), press: (...a: number[]) => void pressed.push(a) }
+    const land = new VoxelWorld()
+    land.reset(8, 1, 16)
+    for (let x = 0; x < land.sizeX; x++) for (let z = 0; z < land.sizeZ; z++) land.setId(x, 0, z, 'core:grass')
     const g = new DrawnGround({
-      island: { round: {} as never },
+      island: { round: {} as never, world: land },
       hills: { dirty: false, version: 0, isFlat: (x) => x > 100, lift: () => 0.25, rise: () => 0 },
       syncHills: () => {},
       cover: { snowDepth: () => snow, puddle: () => 0, prints: prints as never },
       isDeck: () => false,
+      isLiquid: () => false,
     })
     return { g, pressed }
   }

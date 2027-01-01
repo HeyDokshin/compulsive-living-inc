@@ -42,6 +42,8 @@ const CSS = `
   .cl-ui:has(.cl-scene-hint) .cl-toasts { top: auto; bottom: calc(var(--cl-dock-top) + 112px); }
   .cl-ui:has(.cl-scene-hint):has(.cl-slot-hud\\.bottomRight > *) .cl-toasts { bottom: calc(var(--cl-over-dock) + 56px); }
   .cl-scene-skip { top: calc(var(--cl-top) + 40px + var(--cl-map-size) + 48px); }
+  /* (a close-up has put those away: the button goes up to the bar, clear of the faces) */
+  .cl-ui[data-cinema] .cl-scene-skip { top: max(16px, env(safe-area-inset-top)); }
   /* what is being said takes the bottom: toasts go to the top meanwhile */
   .cl-ui:has(.cl-scene) .cl-toasts { top: var(--cl-top); bottom: auto; flex-direction: column; }
 }

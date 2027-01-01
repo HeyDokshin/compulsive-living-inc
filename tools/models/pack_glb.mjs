@@ -2,9 +2,9 @@
 // other tools want it (fit_character.mjs does both: Blender's own Python package has no meshopt library).
 import { MeshoptDecoder } from 'meshoptimizer'
 import { PARTS } from './seams.mjs'
-import { EXT, joinGlb, KINDS, NAMES, openGlb, openSkin, pack, SIZES } from './skin_glb.mjs'
+import { assemble, EXT, heldBy, KINDS, NAMES, openGlb, openSkin, pack, SIZES } from './skin_glb.mjs'
 
-/** A view of the file and what it holds; `view.extensions` says that the data is packed. @typedef {{ view: any, data: Uint8Array }} Held */
+/** @typedef {import('./skin_glb.mjs').Held} Held */
 
 /**
  * The same file with nothing packed in it: mesh, clips and pictures as they were.
@@ -76,36 +76,3 @@ export function packSkin(bytes) {
 
 const ARRAY = 34962
 const ELEMENTS = 34963
-
-/** @param {any} json @param {Buffer} bin @returns {Held[]} */
-const heldBy = (json, bin) =>
-  json.bufferViews.map((/** @type {any} */ view) => {
-    const { byteOffset = 0, byteLength } = view.extensions?.[EXT] ?? view
-    return { view, data: bin.subarray(byteOffset, byteOffset + byteLength) }
-  })
-
-/**
- * The file with these views, laid one after another; a second buffer only says how big the packed ones are unpacked.
- * @param {any} json
- * @param {Held[]} held
- */
-function assemble(json, held) {
-  /** @type {Uint8Array[]} */
-  const chunks = []
-  let size = 0
-  let unpacked = 0
-  for (const { view, data } of held) {
-    const packed = view.extensions?.[EXT]
-    Object.assign(packed ?? view, { byteOffset: size, byteLength: data.length })
-    if (packed) {
-      view.byteOffset = unpacked
-      unpacked += Math.ceil(view.byteLength / 4) * 4
-    }
-    const pad = -data.length & 3
-    chunks.push(data, new Uint8Array(pad))
-    size += data.length + pad
-  }
-  json.bufferViews = held.map((h) => h.view)
-  json.buffers = [{ byteLength: size }, ...(unpacked ? [{ byteLength: unpacked, extensions: { [EXT]: { fallback: true } } }] : [])]
-  return joinGlb(json, chunks)
-}

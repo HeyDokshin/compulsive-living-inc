@@ -7,7 +7,7 @@ import type { Entity, TickContext } from '../types'
 import type { Entities } from '../ecs/Entities'
 import type { ModelLibrary } from '../models/ModelLibrary'
 import { EntityRenderer } from './EntityRenderer'
-import { HEAD_GOES } from './ownHead'
+import { aimEntities } from './entityFrame'
 import { IsoCamera } from './IsoCamera'
 import type { AtlasDetail } from './AtlasDetail'
 import { BlockAtlas } from './BlockAtlas'
@@ -37,7 +37,7 @@ import { blockerBoxes } from './gi/boxes'
 import { IrradianceVolume, type GiSettings } from './gi/IrradianceVolume'
 import { applyCharacterLook, applyGiConfig, applyTerrainLook, applyWaterLook, defaultGiSettings, islandMeshLook, roomLand } from './look'
 import { Pictures } from './Pictures'
-import { ScenePicker } from './ScenePicker'
+import { pointable, ScenePicker } from './ScenePicker'
 import { drawsPicture } from './shownIn'
 import { Sighting } from './Sighting'
 import { placeMoss, showLeaves, stylize, type StyleOptions } from './style'
@@ -154,6 +154,7 @@ export class Renderer {
       syncHills: () => this.syncHills(true),
       cover: this.cover,
       isDeck: (id) => this.isDeck(id),
+      isLiquid: (num) => this.atlas.table.liquid?.[num] === 1,
     })
     this.water = new WaterMaps(uniforms, this.island)
     this.sighting = new Sighting(this.scene, this.atlas, (id) => this.isDeck(id))
@@ -189,7 +190,7 @@ export class Renderer {
         cfg,
         atlas: this.atlas,
         entities: this.entityRenderer,
-        things: entities.world.with('model', 'transform'),
+        things: pointable(entities),
         curveCenter: this.curveCenter,
         curvature: () => this.cull.curvature,
         round: () => !!this.active.round,
@@ -394,11 +395,7 @@ export class Renderer {
     this.sighting.aim(this.iso, this.curveCenter, this.cull.curvature, hides ? this.island.world : null, this.cfg.render.hillsSunk)
     if (this.hills.dirty) this.syncHills(true)
     this.active.update(this.cull.x, this.cull.z)
-    this.entityRenderer.headless = this.iso.eyeShown > HEAD_GOES ? this.iso.seenBy : null
-    this.entityRenderer.ghosts.aim(this.iso.shotWeight < 0.5 && this.iso.eyeShown < 0.5, this.pipeline === 'hdr', this.cfg.style.ghostCover)
-    this.entityRenderer.focusX = this.curveCenter.x
-    this.entityRenderer.focusZ = this.curveCenter.z
-    this.entityRenderer.lamps = this.lamps
+    aimEntities(this.entityRenderer, this, this.curveCenter, this.cfg)
     const outdoors = this.lighting.outdoors
     const onIsland = this.active === this.island
     this.lit.update(ctx.dt, this.cfg.render.glow.switch)
@@ -406,15 +403,12 @@ export class Renderer {
     this.entityRenderer.lit = this.lit
     this.uniforms.glow.uLitZones.value = outdoors && onIsland ? this.lit.count : 0
     this.uniforms.water.uWaterMapOn.value = this.water.on && onIsland ? 1 : 0
-    this.entityRenderer.lampGlow = outdoors ? this.uniforms.glow.uGlow.value / Math.max(1e-3, this.cfg.render.glow.intensity) : 0
-    this.entityRenderer.worn.under(outdoors, this.cover.prints.snowfall, this.uniforms.waterLight.uRain.value)
-    this.entityRenderer.feet.sun = this.lighting.sunlit
 
     const d = this.cfg.render.detail
     const ppb = this.resolution.drawn.height / Math.max(1e-3, this.iso.halfHeight * 2)
     this.pixelsPerBlock = ppb
     this.entityRenderer.pointsPerBlock = ppb / this.resolution.drawn.ratio
-    // (12 voxels per block) Set the zoom ceiling first. Per-rig distance limits must survive cache pruning.
+    // Set the zoom ceiling first: the limits by distance, each rig's own, must survive cache pruning. (12 voxels per block)
     this.library.updateFur(ppb / 12, ctx.dt, outdoors)
     this.entityRenderer.shownIn = this.active.shownIn = this.shownIn
     this.entityRenderer.sight.watch(this.iso, this.cfg.camera, ctx.dt)

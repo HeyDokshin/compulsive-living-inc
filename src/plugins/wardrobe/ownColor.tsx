@@ -1,6 +1,8 @@
 /** A colour of one's own: the dab that opens it, and three sliders. */
 import { t, ui, useEffect, useRef, useState } from '@sdk'
+import type { Pending } from './desk'
 import { hexOf, hslOf, type Hsl } from './hsl'
+import { usePaced } from './paced'
 
 /** The character is dyed anew this often at most while a slider is dragged (ms). */
 const PACE = 100
@@ -33,54 +35,30 @@ export function OwnDab({ of, open, onPress }: { of: 'dab' | 'swatch'; open: bool
   )
 }
 
-export function OwnColor({ value, onChange, onMixed }: { value: string; onChange: (color: string) => void; onMixed: (color: string) => void }) {
+export function OwnColor(props: {
+  value: string
+  /** `go`: changes with the same one are of one go. */
+  onChange: (color: string, go: string) => void
+  onMixed: (color: string) => void
+  pending: Pending
+}) {
+  const { value, onChange, onMixed, pending } = props
   const [hsl, setHsl] = useState(() => hslOf(value))
   const box = useRef<HTMLDivElement>(null)
   // (under many colours it opens out of sight on a small screen)
   useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest' }), [])
-  const live = useRef({ onChange, onMixed })
-  live.current = { onChange, onMixed }
-  /** The colour told last, whether it was mixed here, and the one on its way. */
-  const told = useRef(value.toLowerCase())
-  const mixed = useRef(false)
-  const next = useRef<string | null>(null)
-  const timer = useRef(0)
-  const tell = () => {
-    timer.current = 0
-    if (next.current === null) return
-    told.current = next.current
-    next.current = null
-    mixed.current = true
-    timer.current = window.setTimeout(tell, PACE)
-    live.current.onChange(told.current)
-  }
-  const stop = () => {
-    window.clearTimeout(timer.current)
-    timer.current = 0
-  }
-  // (another colour came from elsewhere: a sample pressed, a step taken back)
-  useEffect(() => {
-    if (value.toLowerCase() === told.current) return
-    stop()
-    if (mixed.current) live.current.onMixed(next.current ?? told.current)
-    next.current = null
-    mixed.current = false
-    told.current = value.toLowerCase()
-    setHsl(hslOf(value))
-  }, [value])
-  useEffect(
-    () => () => {
-      stop()
-      if (next.current !== null) live.current.onChange((told.current = next.current))
-      if (mixed.current || next.current !== null) live.current.onMixed(told.current)
-    },
-    [],
-  )
+  const paced = usePaced({
+    value: value.toLowerCase(),
+    pace: PACE,
+    pending,
+    onTell: onChange,
+    onElse: (color) => setHsl(hslOf(color)),
+    onOver: onMixed,
+  })
   const move = (id: keyof Hsl, n: number) => {
     const now = { ...hsl, [id]: n }
     setHsl(now)
-    next.current = hexOf(now)
-    if (!timer.current) tell()
+    paced.move(hexOf(now))
   }
   return (
     <div class="cl-own" ref={box} role="group" aria-label={t('Свой цвет')}>
