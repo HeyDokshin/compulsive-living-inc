@@ -115,6 +115,10 @@ const Config = z.object({
   sides: z.array(z.number().min(-80).max(80)).default([0, 15, -15, 30, -30]),
   /** …and how much must be in the way before it goes to the far side, or this far round (45°). */
   aside: z.number().min(0).max(20).default(0.8).meta({ step: 0.1 }),
+  /** In a room it may also look down more steeply, over what stands on a counter or a shelf on either side (degrees more)… */
+  rises: z.array(z.number().min(0).max(60)).default([0, 8, 16, 24]),
+  /** …and how much must be in the way before it goes up by 10°. */
+  steeper: z.number().min(0).max(40).default(4).meta({ step: 0.5 }),
   /** How quickly the shot goes over to someone else who joins (1/s). */
   follow: z.number().min(0.5).max(20).default(2.6).meta({ step: 0.1 }),
   /** The player steps up (or back) to this distance from whom they talk to (blocks)… */
@@ -173,6 +177,8 @@ const GLAD = ['cheer', 'clap', 'wave', 'nod'] as const
 const CALM = ['nod', 'nod', 'wave'] as const
 const NODS = ['nod'] as const
 const RAD = Math.PI / 180
+/** From no higher than usual: under the sky what stands before the two opens. */
+const LEVEL = [0]
 
 export default definePlugin({
   id: 'cutscene',
@@ -374,6 +380,8 @@ export default definePlugin({
     const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, low: false, lens, cfg }
     const hiding = clearView(api, () => cfg.eyeHeight)
     const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, n0, p0)
+    /** How much steeper than usual this shot is taken (degrees). */
+    let risen = 0
     /** The shot of these two is taken: it stays as it is… */
     let framed = false
     /** …unless the screen has another shape since (a phone turned round). */
@@ -467,7 +475,8 @@ export default definePlugin({
           input.nz = n0.z
           input.aspect = typeof window === 'undefined' ? 1 : window.innerWidth / Math.max(1, window.innerHeight)
           input.low = typeof window !== 'undefined' && window.innerHeight <= cfg.low
-          input.above = api.interiors.current || api.render.weather.drawsMist ? 0 : cfg.plainPitch
+          const inside = !!api.interiors.current
+          const above = inside || api.render.weather.drawsMist ? 0 : cfg.plainPitch
           // sides are chosen against the view the conversation started from (the shot moves the view)
           input.viewYaw = startYaw
           const c = api.engineConfig.camera
@@ -481,8 +490,11 @@ export default definePlugin({
             p0.set(n0.x - dx * near, pt.y, n0.z - dz * near)
             input.px = p0.x
             input.pz = p0.z
-            clearest(input, cfg.sides, shotFor, hidden, cfg.aside)
+            input.above = above
+            clearest(input, cfg, inside ? cfg.rises : LEVEL, shotFor, hidden)
+            risen = (input.above ?? 0) - above
           }
+          input.above = above + risen
           input.px = pt.x
           input.pz = pt.z
           Object.assign(goal, shotFor(input))

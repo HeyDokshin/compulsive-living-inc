@@ -82,17 +82,40 @@ export function clearView(api: PluginApi, eyes: () => number) {
   }
 }
 
-/** Of the two sides and the turns `sides` from each, set `input` to the clearest; straight from the near side when all are as clear. */
-export function clearest(input: ShotInput, sides: readonly number[], shot: (i: ShotInput) => Shot, hidden: (s: Shot) => number, aside: number): void {
+/** Where the camera may go for a clearer view (degrees), and what keeps it where it is. */
+export interface Ways {
+  /** Round the two, from square on. */
+  readonly sides: readonly number[]
+  /** So much must be in the way before it goes to the far side or this far round (45°)… */
+  readonly aside: number
+  /** …or up (10°). */
+  readonly steeper: number
+}
+
+/**
+ * Of the two sides, the turns from each and the `rises` (degrees more from above, over what stands on every side), set
+ * `input` to the clearest; straight from the near side when all are as clear.
+ */
+export function clearest(
+  input: ShotInput,
+  { sides, aside, steeper }: Ways,
+  rises: readonly number[],
+  shot: (i: ShotInput) => Shot,
+  hidden: (s: Shot) => number,
+): void {
+  const { above = 0 } = input
   let least = Infinity
-  let [flip, turn] = [false, 0]
-  for (const far of [false, true])
-    for (const degrees of sides) {
-      input.flip = far
-      input.turn = degrees
-      const cost = hidden(shot(input)) + (Math.abs(degrees) / 45 + Number(far)) * aside
-      if (cost < least) [least, flip, turn] = [cost, far, degrees]
-    }
+  let [flip, turn, up] = [false, 0, 0]
+  for (const rise of rises)
+    for (const far of [false, true])
+      for (const degrees of sides) {
+        input.flip = far
+        input.turn = degrees
+        input.above = above + rise
+        const cost = hidden(shot(input)) + (Math.abs(degrees) / 45 + Number(far)) * aside + (rise / 10) * steeper
+        if (cost < least) [least, flip, turn, up] = [cost, far, degrees, rise]
+      }
   input.flip = flip
   input.turn = turn
+  input.above = above + up
 }
