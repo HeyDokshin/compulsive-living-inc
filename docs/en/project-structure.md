@@ -144,6 +144,7 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/frame.mjs` | `npm run m1 -- frame`: how many milliseconds a frame of the island costs on the M1, against the baseline |
 | `tools/frameReport.mjs` | what `tools/frame.mjs` makes of its numbers: medians, spread, one run against another |
 | `tools/shots.mjs` | `npm run shots`: pictures for visual comparison |
+| `tools/photos.mjs` | takes the photos the festivals' guests and the neighbours give (`content/*/drawings/*.webp`), in the built game |
 | `tools/castRows.mjs` | who stands in the `cast-*` rows of `npm run shots` |
 | `tools/castScenes.mjs`, `tools/castStage.mjs` | what characters do in its `act-*` pictures, and how they are put there and stepped from moment to moment |
 | `tools/castPlaces.mjs` | its pictures of characters where they live: talks, workshops, the museum, the shop, the lighthouse, the boat |

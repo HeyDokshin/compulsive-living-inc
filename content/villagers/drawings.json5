@@ -1,0 +1,31 @@
+// Photos of the neighbours, files of `drawings/` taken by tools/photos.mjs (src/engine/models/drawings.ts): `<pack>:photo_<name>`.
+[
+  // for somebody who has none yet: a heart
+  {
+    id: 'villagers:photo', size: [119, 140],
+    ink: [{ d: 'M0 0H120V140H0Z', fill: '#f6e6cf' }, { d: 'M0 12C-16 1-13-11-5-11C-2-11 0-8 0-6C0-8 2-11 5-11C13-11 16 1 0 12Z', fill: '#d9776a', at: [59, 68], scale: 2.6 }],
+  },
+  { id: 'villagers:photo_ponchik', size: [119, 140] },
+  { id: 'villagers:photo_iriska', size: [119, 140] },
+  { id: 'villagers:photo_pryg', size: [119, 140] },
+  { id: 'villagers:photo_kuvshinka', size: [119, 140] },
+  { id: 'villagers:photo_kryak', size: [119, 140] },
+  { id: 'villagers:photo_murka', size: [119, 140] },
+  { id: 'villagers:photo_kudryashka', size: [119, 140] },
+  { id: 'villagers:photo_syrok', size: [119, 140] },
+  { id: 'villagers:photo_kolyuchka', size: [119, 140] },
+  { id: 'villagers:photo_bublik', size: [119, 140] },
+  { id: 'villagers:photo_plombir', size: [119, 140] },
+  { id: 'villagers:photo_shishka', size: [119, 140] },
+  { id: 'villagers:photo_pyatnyshko', size: [119, 140] },
+  { id: 'villagers:photo_pirozhok', size: [119, 140] },
+  { id: 'villagers:photo_ugu', size: [119, 140] },
+  { id: 'villagers:photo_tuchka', size: [119, 140] },
+  { id: 'villagers:photo_gvozdik', size: [119, 140] },
+  { id: 'villagers:photo_klyaksa', size: [119, 140] },
+  { id: 'villagers:photo_zefirka', size: [119, 140] },
+  { id: 'villagers:photo_klever', size: [119, 140] },
+  { id: 'villagers:photo_ryabinka', size: [119, 140] },
+  { id: 'villagers:photo_khlyastik', size: [119, 140] },
+  { id: 'villagers:photo_pugovka', size: [119, 140] },
+]

@@ -3,7 +3,6 @@
 //   shared by two: the second is dyed, of another height and never by the same name of the animal.
 // - colors: dyes of that model by channel (`dye` of its surfaces in `models.json5`): s, S and d fur, t top, u outer, a hat or
 //   bag, p trousers, o shoes, e eyes. None: as in the file.
-// - fur: their colour on a photograph, for those who have no dye `s`.
 // - scale: how tall beside the model's own height; face: `lashes`, so many to an eye.
 // - wear: things of their own put on over the model, by slot (`content/worn`): most of those drawn by somebody else's model
 //   have one. Their colours are in `colors` too, by the slot's letter: H hat, G glasses, N neck, E ears, C back.
@@ -24,7 +23,6 @@
       favourite: { of: 'core:peach', label: 'персики' },
       hated: { of: 'core:stone', label: 'камешки' },
       colors: {},
-      fur: '#986a48',
       house: { q: '#e8b45a', R: '#c8903a', d: '#8f5e3c' },
     },
     // 2. Iriska (Fox Postman — Concept 07 second from left!)
@@ -41,7 +39,6 @@
       favourite: { of: 'core:shell', label: 'ракушки' },
       hated: { of: 'core:wood', label: 'древесину' },
       colors: {},
-      fur: '#ea843e',
       house: { q: '#f6a8bc', R: '#e0849e', d: '#fffaf0' },
     },
     // 3. Pryg (Hare Runner in a Green Pinafore!)
@@ -74,7 +71,6 @@
       favourite: { of: 'collection:firefly', label: 'светлячков' },
       hated: { of: 'collection:pike', label: 'щук' },
       colors: {},
-      fur: '#8fcf6a',
       house: { q: '#a8c8f0', R: '#88a8d8', d: '#f2c14e' },
     },
     // 5. Kryak (Drake Sailor in a Navy Jacket & Red Beret!)
@@ -162,7 +158,6 @@
       favourite: { of: 'collection:snail', label: 'улиток' },
       hated: { of: 'collection:pufferfish', label: 'колючих рыб' },
       colors: {},
-      fur: '#dfb995',
       house: { q: '#a8c89a', R: '#88a87a', d: '#7a5a44' },
     },
     // 10. Bublik (Badger Scholar in Tweed Coat & Vest — Concept 07 far left!)
@@ -178,7 +173,6 @@
       favourite: { of: 'core:peach', label: 'персики' },
       hated: { of: 'core:wood', label: 'опилки и деревяшки' },
       colors: {},
-      fur: '#7e8088',
       house: { q: '#f2a65a', R: '#d8884a', d: '#5a5a6a' },
     },
     // 11. Plombir (Blue-Grey Penguin in Yellow and Scarlet!)
@@ -298,7 +292,6 @@
       favourite: { of: 'core:wood', label: 'хорошую древесину' },
       hated: { of: 'collection:moth', label: 'моль' },
       colors: {},
-      fur: '#b8693a',
       house: { q: '#c8553d', R: '#9e3f2c', d: '#3f5f80' },
     },
     // 18. Klyaksa (Duck Painter in a Beret, Turtleneck & Jacket!)
@@ -314,7 +307,6 @@
       favourite: { of: 'collection:squid', label: 'кальмаров: у них свои чернила' },
       hated: { of: 'collection:pill_bug', label: 'мокриц' },
       colors: {},
-      fur: '#f7bd2c',
       house: { q: '#1c7478', R: '#145a5e', d: '#f7bd2c' },
     },
     // 19. Zefirka (Bunny in a Pink Pinafore & Neckerchief!)
@@ -345,7 +337,6 @@
       favourite: { of: 'collection:fern_imprint', label: 'отпечатки папоротника' },
       hated: { of: 'collection:caterpillar', label: 'гусениц: они едят гербарий' },
       colors: {},
-      fur: '#a8754a',
       house: { q: '#5f8a5a', R: '#436a42', d: '#a04e28' },
     },
     // 21. Ryabinka (Red Panda Explorer with a Backpack & a Compass!)
@@ -361,7 +352,6 @@
       favourite: { of: 'collection:dino_footprint', label: 'следы динозавров' },
       hated: { of: 'collection:eel', label: 'угрей' },
       colors: {},
-      fur: '#b5502a',
       house: { q: '#c8603a', R: '#9c4426', d: '#6a7048' },
     },
     // 22. Khlyastik (Raccoon in Denim Overalls & a Cap Worn Backwards!)
@@ -376,7 +366,6 @@
       favourite: { of: 'collection:petrified_wood', label: 'окаменелое дерево' },
       hated: { of: 'collection:wasp', label: 'ос' },
       colors: {},
-      fur: '#8a8884',
       house: { q: '#5a7aa4', R: '#3e5a82', d: '#c8963c' },
     },
     // 23. Pugovka (Sheep Tailor in a Patterned Vest, with a Tape Measure!)
@@ -392,7 +381,6 @@
       favourite: { of: 'collection:common_blue', label: 'бабочек голубянок' },
       hated: { of: 'collection:winter_moth', label: 'зимних мотыльков' },
       colors: {},
-      fur: '#ecc6a4',
       house: { q: '#c8a4b8', R: '#9a7488', d: '#34507a' },
     },
   ],

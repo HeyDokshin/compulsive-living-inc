@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
+import { facesOf, type Made } from '../../src/engine/models/made'
 import { EFIM_LOOK } from '../../src/plugins/lighthouse/efim'
 import { Config as Onboarding } from '../../src/plugins/onboarding/config'
 import { Config as Shop } from '../../src/plugins/shop'
@@ -26,6 +27,7 @@ interface Model {
   palette?: Record<string, string>
   sdf?: object
   layers?: object
+  made?: { shapes: Made['shapes'] }
 }
 const models = entries<Model>('models')
 const characters = new Map(models.flatMap((m) => (m.skinned ? [[m.id, m.skinned] as const] : [])))
@@ -129,6 +131,38 @@ describe('nobody is made of voxels', () => {
       sdf ? 's' in palette || 'S' in palette : !!layers && ['s', 'S', 'e', 'n'].every((k) => k in palette)
     expect(models.filter((m) => m.sdf).length).toBeGreaterThan(20)
     expect(models.filter((m) => !m.skinned && flesh(m)).map((m) => m.id)).toEqual([])
+  })
+
+  describe('a picture of somebody is taken of their model', () => {
+    const drawings = new Map(entries<{ id: string; size: [number, number]; ink?: object[] }>('drawings').map((d) => [d.id, d]))
+    // (the frame is `made`, and what is in it is a file tools/photos.mjs takes in the game: nobody is laid of cubes or drawn by hand)
+    const photo = (model: string, drawing: string) => {
+      const { made } = models.find((m) => m.id === model)!
+      expect(made, model).toBeDefined()
+      // (the neighbours' one frame has the picture of each put in the place of its own)
+      expect([...facesOf({ shapes: made!.shapes, parts: {} })], model).toEqual([model])
+      const { size, ink } = drawings.get(drawing)!
+      expect(ink, drawing).toBeUndefined()
+      const file = readFileSync(resolve(ROOT, 'content', `${drawing.replace(':', '/drawings/')}.webp`))
+      expect(file.toString('latin1', 8, 15), drawing).toBe('WEBPVP8')
+      // (a lossy picture: its width and height, fourteen bits each)
+      expect([file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff], drawing).toEqual(size)
+      return file.length
+    }
+    const given = entries<{ gift?: unknown }>('festivals.arcs').flatMap((a) =>
+      [...JSON.stringify(a).matchAll(/"(festivals:\w+_photo)_default"/g)].map((m) => m[1]!),
+    )
+
+    it('the guests of the festivals give theirs', () => {
+      expect(given.length).toBeGreaterThanOrEqual(4)
+      for (const id of given) photo(id, id)
+    })
+    it('and so does every neighbour; all of them together are less than a tenth of a percent of the page', () => {
+      const all = entries<VillagerDef>('villagers.villagers').map((v) => photo('villagers:photo', v.id.replace(':', ':photo_')))
+      const bytes = [...all, ...given.map((id) => photo(id, id))].reduce((a, b) => a + b, 0)
+      // (in the page they are text, a third longer)
+      expect((bytes * 4) / 3).toBeLessThan(100_000)
+    })
   })
 
   it('and so is whatever of the content walks', () => {

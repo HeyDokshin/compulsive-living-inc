@@ -95,8 +95,6 @@ export interface VillagerDef extends RegistryEntry {
   phrase: string
   /** Dyes of their model by channel, and of what they `wear` by the slot's letter (none: as in the files). */
   colors: Record<string, string>
-  /** Their colour on a photograph, for those who have no dye `s`. */
-  fur?: string
   house: Record<string, string>
   /** The building they live in (a model id); one of the config's `houses` when not given. */
   building?: string

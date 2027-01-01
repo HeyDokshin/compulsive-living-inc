@@ -35,6 +35,9 @@ export type * from './types'
 export type { VillagersConfig } from './config'
 export type { Answer, Fit } from './talk'
 
+/** The frame of their photos (a model), and the picture in it while nobody puts another there (a drawing). */
+const FRAME = 'villagers:photo'
+
 export default definePlugin({
   id: 'villagers',
   version: '0.1.0',
@@ -97,18 +100,21 @@ export default definePlugin({
     })
     const resident = (id: string) => state.value.residents[id]
 
-    // Photos: a decor piece per villager (given at 5 hearts).
+    // Photos: a decor piece per villager (given at 5 hearts), one frame with the picture of each in it (`<pack>:photo_<name>`
+    // of the `drawings`, taken of their model; a heart for somebody who has none).
     const photoId = (v: VillagerDef) => `villagers:photo_${v.id.split(':').pop()}`
     const registerPhotos = () => {
       const pieces = api.findRegistry('decor:pieces')
       if (!pieces) return
+      const drawn = api.findRegistry('drawings')
       for (const v of defs.all()) {
         if (pieces.has(photoId(v))) continue
+        const shot = v.id.replace(':', ':photo_')
         pieces.register({
           id: photoId(v),
           name: phrase(() => t('Фото: {name}', { name: t(v.name) })),
           description: phrase(() => t('{name} подарил{a} на память.', { name: t(v.name), ...endings(v.she) })),
-          model: 'villagers:photo',
+          model: FRAME,
           price: 0,
           stack: 1,
           blocker: false,
@@ -117,7 +123,7 @@ export default definePlugin({
           layer: 'top',
           surface: 0,
           indoor: false,
-          variants: [{ id: 'default', name: '', palette: { s: v.colors.s ?? v.fur ?? '#c99a70', b: v.house.q ?? '#a6d8f0' } }],
+          variants: [{ id: 'default', name: '', palette: drawn?.has(shot) ? { [FRAME]: shot } : {} }],
         })
       }
     }
