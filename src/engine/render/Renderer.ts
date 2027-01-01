@@ -154,6 +154,7 @@ export class Renderer {
       syncHills: () => this.syncHills(true),
       cover: this.cover,
       isDeck: (id) => this.isDeck(id),
+      isLiquid: (num) => this.atlas.table.liquid?.[num] === 1,
     })
     this.water = new WaterMaps(uniforms, this.island)
     this.sighting = new Sighting(this.scene, this.atlas, (id) => this.isDeck(id))
