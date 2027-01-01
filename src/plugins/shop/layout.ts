@@ -111,14 +111,26 @@ export const ON_TILL: ReadonlyArray<readonly [x0: number, z0: number, x1: number
 /** The sacks, the stool, the pails and the barrels on the floor are about so high. */
 const ON_FLOOR = 0.8
 
+/** How high what stands on each cell of a room reaches (NaN: nothing stands there), measured once: a talk asks for thousands of points. */
+const heights = new WeakMap<ShopPlan, Float64Array>()
+function measured(p: ShopPlan): Float64Array {
+  const grid = new Float64Array(SHOP_W * SHOP_D).fill(NaN)
+  const put = (cells: readonly Cell[], top: (c: Cell) => number) => {
+    for (const c of cells) grid[(c.z - p.z0) * SHOP_W + c.x - p.x0] = top(c)
+  }
+  put([...p.shelves, ...p.tables], (c) => goodSpot(p, c).y + GOODS)
+  put(p.props, (c) => (c.z === p.z0 + 1 ? COUNTER_TOP : ON_FLOOR))
+  put(p.counter, () => TILL_TOP)
+  heights.set(p, grid)
+  return grid
+}
+
 /** How high (blocks over the floor) what stands at a point of the room reaches, with the goods all along the shelves and the island. */
 export function reaches(p: ShopPlan, x: number, z: number): number | undefined {
-  const here = (c: Cell) => c.x === Math.floor(x) && c.z === Math.floor(z)
-  if (p.counter.some(here)) {
-    const [u, v] = [x - p.x0, z - p.z0]
-    return ON_TILL.find(([x0, z0, x1, z1]) => u > x0 && u < x1 && v > z0 && v < z1)?.[4] ?? TILL_TOP
-  }
-  if (p.props.some(here)) return Math.floor(z) === p.z0 + 1 ? COUNTER_TOP : ON_FLOOR
-  const good = p.tables.find(here) ?? p.shelves.find(here)
-  return good && goodSpot(p, good).y + GOODS
+  const u = x - p.x0
+  const v = z - p.z0
+  if (u < 0 || v < 0 || u >= SHOP_W || v >= SHOP_D) return undefined
+  for (const on of ON_TILL) if (u > on[0] && u < on[2] && v > on[1] && v < on[3]) return on[4]
+  const top = (heights.get(p) ?? measured(p))[Math.floor(v) * SHOP_W + Math.floor(u)]!
+  return Number.isNaN(top) ? undefined : top
 }
