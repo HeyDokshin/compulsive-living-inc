@@ -73,6 +73,18 @@ const local = (page: Page) =>
     return { x: p.x - a.x - 2, z: p.z - a.z - 3, tosha: k ? { x: k.x - a.x - 2, z: k.z - a.z - 3 } : null }
   })
 
+/** Both have got where they were going: neither has moved for a while of drawn frames (a busy machine draws few a second). */
+const rested = (page: Page) =>
+  page.evaluate(async () => {
+    const p = [...game.entities.world.with('player', 'transform')][0]!.transform
+    const k = game.services.get('shop:counter').keeper()!.position
+    for (let still = 0; still < 15;) {
+      const was = [p.x, p.z, k.x, k.z]
+      await new Promise((drawn) => requestAnimationFrame(drawn))
+      still = [p.x, p.z, k.x, k.z].every((v, i) => v === was[i]) ? still + 1 : 0
+    }
+  })
+
 test('buying, a new day, the biggest shop, a walk round and out', async ({ page, browserName }, info) => {
   const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
   await offline(page)
@@ -195,6 +207,8 @@ test('buying, a new day, the biggest shop, a walk round and out', async ({ page,
     await expect
       .poll(async () => ((p) => Math.hypot(p.x - p.tosha!.x, p.z - p.tosha!.z))(await local(page)), { timeout: WAIT, message: `Тоша by ${x},${z}` })
       .toBeLessThan(3)
+    // (a cell she only passes through is hers while she does: a walk there is a walk to her, and ends where one hears her from)
+    await rested(page)
     const inside = await page.evaluate(() => {
       const k = game.services.get('shop:counter').keeper()!.position
       return game.world.getBlock(Math.floor(k.x), 9, Math.floor(k.z))
