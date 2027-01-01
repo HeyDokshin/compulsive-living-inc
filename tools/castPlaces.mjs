@@ -117,12 +117,12 @@ export const PLACES = {
         for (const mood of MOODS) {
           await feels(at, mood)
           await page.waitForTimeout(1500)
-          await shoot(`${trade}-${mood}`, { scene: room, hud: true })
+          await shoot(`${trade}-${mood}`, { room, hud: true })
         }
         await page.evaluate(() => /** @type {any} */ (globalThis).game.ui.close())
         for (let i = 1; i <= 8; i++) {
           await step(at, 1 / 3)
-          await shoot(`${trade}-${i}`, { scene: room })
+          await shoot(`${trade}-${i}`, { room })
         }
         await run(at)
         await page.evaluate(() => {
@@ -165,7 +165,7 @@ export const PLACES = {
           cam.cut(true, 0.05)
         }, yaw)
         await settle(1200, room)
-        await shoot(end, { scene: room })
+        await shoot(end, { room })
       }
       await lookAway(at)
       await page.evaluate(() => {
