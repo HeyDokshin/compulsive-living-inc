@@ -417,17 +417,19 @@ export const PLACES = {
   },
   // the way in by boat, with a cape and with a bag on
   boat: {
-    ends: ['cape', 'satchel', 'tall', 'mixed'],
+    ends: ['in', 'cape', 'satchel', 'tall', 'mixed'],
     async take(at) {
       const { page, cmd, settle, shoot, tune } = /** @type {Tools & { tune: any }} */ (at)
       const before = await page.evaluate(tune, [
         ['onboarding', 'rideSeconds', 60],
         ['onboarding', 'lookRound', 0],
-        ['onboarding', 'shot', [0, 1].map((t) => ({ at: t, yaw: 118, pitch: -14, zoom: 3.6, focus: 1 }))],
+        ['onboarding', 'shot', [0, 1].map((t) => ({ at: t, yaw: 118, pitch: 4, zoom: 2.4, focus: 1 }))],
       ])
       const was = await page.evaluate(() => ({ .../** @type {any} */ (globalThis).__stage.player().model }))
       await cmd('time 13:00')
       await cmd('intro ride')
+      await settle(6000)
+      await shoot('in')
       for (const [end, model] of Object.entries({
         cape: { ref: 'player:maggie', wear: { back: 'worn:cape' } },
         satchel: { ref: 'player:curly', wear: { bag: 'worn:satchel', hat: 'worn:straw_hat' } },
@@ -440,7 +442,7 @@ export const PLACES = {
           e.model = { shape: 'skinned', size: [1, 1, 1], color: '#fff', anchor: 'bottom', ...model }
           game.renderer.entityRenderer.refresh(e)
         }, model)
-        await settle(2500)
+        await settle(4000)
         await shoot(end)
       }
       await cmd('intro skip')
@@ -504,7 +506,7 @@ export const PLACES = {
         cam.shot.target.set(at.x + 0.5, p.y + 0.3, at.z + 0.5)
         Object.assign(cam.shot, { yaw: 0, pitch: 25, zoom: 9, clip: 200 })
         cam.cut(true, 0.05)
-        p.z += 1
+        p.x += 4
       })
       await settle(2000)
       await shoot('row')
@@ -562,7 +564,7 @@ export const PLACES = {
         marks: [{ id: 'core:heart', side: 'both' }],
       })
       await setupScene({ pos: spots.stage, hour: '12:00', month: 6, zoom: 4, rotY: 0, wait: 800 })
-      await look(at, { x: spots.stage.x, z: spots.stage.z, yaw: 160, pitch: 15, zoom: 9 })
+      await look(at, { x: spots.stage.x, z: spots.stage.z, yaw: 160, pitch: 15, zoom: 9, clip: 1.5 })
       await settle(800)
       await shoot('behind')
       await lookAway(at)
