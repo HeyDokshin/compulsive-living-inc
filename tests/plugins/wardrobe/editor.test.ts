@@ -692,6 +692,22 @@ it('the build is dragged, the character changing as it goes, one drag one step; 
   expect(w.me.model!.build).toEqual({ height: 1.1, girth: 0.88 })
 })
 
+it('moved by the keys or the stick, which never let go of it, a slider left still for a while begins another step', async () => {
+  const w = await atelier(false)
+  await w.press('Сложение')
+  // (held, it goes on and on: one step)
+  await w.set('Рост', '1.01', 450)
+  await w.set('Рост', '1.02', 1000)
+  await w.set('Рост', '1.04', 1000)
+  await w.set('Рост', '1.06', 1000)
+  for (const height of [1.04, 1.02]) {
+    await w.key('KeyZ')
+    expect(w.me.model!.build).toEqual({ height })
+  }
+  await w.key('KeyZ')
+  expect(w.me.model!.build).toBeUndefined()
+})
+
 it('the body in another girth is worked out seldom while the slider moves', async () => {
   const w = await atelier(false)
   await w.press('Сложение')

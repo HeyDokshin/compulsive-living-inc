@@ -36,8 +36,11 @@ export function anyone({ stock, random, things, now, own: chance = 0, neighbours
     slot,
     thing: options.find((o): o is Thing => o.kind === 'thing' && o.slot === slot && o.model === now.wear![slot]),
   }))
-  /** Is there a place on it for what is locked, and is it for them? */
-  const holds = (body: Body) => dyed.every((c) => stays(c, body)) && kept.every(({ slot, thing }) => (thing ? wears(body, thing) : body.slots.includes(slot)))
+  /** Is there a place on it for what is locked, is it for them, and can they be built so? */
+  const holds = (body: Body) =>
+    dyed.every((c) => stays(c, body)) &&
+    kept.every(({ slot, thing }) => (thing ? wears(body, thing) : body.slots.includes(slot))) &&
+    (!locked.has('build') || builds(now.build, body))
   const [ref = '', top = ref] = [now.ref, now.head]
   // (who first, then whose head: each of them comes as often as the others)
   const bodies = locked.has('clothes') ? [ref] : looks.map((o) => o.skin)
@@ -107,6 +110,13 @@ export function anyone({ stock, random, things, now, own: chance = 0, neighbours
   }
   return { skin, ...(head === skin ? {} : { head }), palette, clothing, wear, build, face, marks }
 }
+
+/** Can this body be built so? */
+const builds = (build: Model['build'], { limits }: Body): boolean =>
+  BUILD.every((of) => {
+    const size = build?.[of] ?? MADE[of]
+    return size >= (limits?.[of].least ?? MADE[of]) && size <= (limits?.[of].most ?? MADE[of])
+  })
 
 /** Somebody at random goes so far of the way to the ends of what there is. */
 const GENTLE = 0.5

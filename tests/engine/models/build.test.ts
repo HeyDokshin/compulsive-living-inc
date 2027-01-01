@@ -236,6 +236,29 @@ describe('a body', () => {
     expect(tall.seat).toBeCloseTo(made.seat, 5)
     expect(tall.standing).toBeGreaterThan(made.standing * 1.1)
   })
+
+  it('bound while its view still grows in (its file was there already), it sits as high as any other', async () => {
+    const sitting = async (build: SkinnedLook['build'], grown: number) => {
+      const view = lib.create('player:boy', { build })
+      view.scale.setScalar(grown)
+      await vi.waitFor(() => expect(view.children.length).toBe(1), 20_000)
+      const anim = view.userData.skinned as Actor['anim']
+      view.scale.setScalar(1)
+      for (let i = 0; i < 90; i++) {
+        anim.loop('seated')
+        anim.update(1 / 60)
+      }
+      view.updateMatrixWorld(true)
+      const hips = highOf(view, 'spine')
+      disposeView(view)
+      return { seat: anim.seat, hips }
+    }
+    for (const build of [undefined, MOST]) {
+      const [whole, small] = [await sitting(build, 1), await sitting(build, 0.2)]
+      expect(small.seat).toBeCloseTo(whole.seat, 5)
+      expect(small.hips).toBeCloseTo(whole.hips, 2)
+    }
+  })
 })
 
 describe('at the ends of the limits', () => {

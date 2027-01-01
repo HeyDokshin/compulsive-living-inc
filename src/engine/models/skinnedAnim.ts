@@ -166,7 +166,8 @@ export class Anim implements SkinnedAnim {
     const { height = 1 } = t
     if (hips) {
       body.updateWorldMatrix(true, true)
-      const high = hips.getWorldPosition(new Vector3()).y - body.getWorldPosition(new Vector3()).y
+      // (in the body's own space: the view it is in may still be growing in)
+      const high = body.worldToLocal(hips.getWorldPosition(new Vector3())).y * body.scale.y
       this.seat = high / height
       if (height !== 1 && hips.position.y > 0) this.taller = (high - this.seat) / hips.position.y
     }

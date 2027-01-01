@@ -1,4 +1,4 @@
-/** A slider on its way: what it says is told at a bounded pace, and all of one drag is one step to take back. */
+/** A slider on its way: what it says is told at a bounded pace, and all of one go is one step to take back. */
 import { useEffect, useRef } from '@sdk'
 import type { Pending } from './desk'
 
@@ -9,6 +9,8 @@ export interface Paced<T> {
   value: T
   /** It is told this often at most (ms). */
   pace: number
+  /** Left alone for so long (ms) it is let go of: keys and a stick never say so. None: it is all one go until `rest`. */
+  still?: number
   pending: Pending
   onTell: (value: T, go: string) => void
   /** Another value came from elsewhere: something pressed, a step taken back. */
@@ -43,6 +45,7 @@ function paced<T extends string | number>(live: { readonly current: Paced<T> }, 
   let own = false
   let next: { value: T } | null = null
   let timer = 0
+  let stillness = 0
   const stop = () => {
     window.clearTimeout(timer)
     timer = 0
@@ -62,13 +65,20 @@ function paced<T extends string | number>(live: { readonly current: Paced<T> }, 
     tell()
     stop()
   }
+  const rest = () => {
+    window.clearTimeout(stillness)
+    flush()
+    go = `go:${++goes}`
+  }
   const leave = () => {
+    window.clearTimeout(stillness)
     if (own) live.current.onOver?.(told)
     own = false
   }
   return {
     flush,
     leave,
+    rest,
     meet(value: T) {
       if (value === told) return
       stop()
@@ -79,17 +89,16 @@ function paced<T extends string | number>(live: { readonly current: Paced<T> }, 
       live.current.onElse(value)
     },
     move(to: T) {
-      const { pending } = live.current
+      const { pending, still } = live.current
       if (pending.current !== flush) {
         pending.current?.()
         pending.current = flush
       }
       next = { value: to }
       if (!timer) tell()
-    },
-    rest() {
-      flush()
-      go = `go:${++goes}`
+      if (!still) return
+      window.clearTimeout(stillness)
+      stillness = window.setTimeout(rest, still)
     },
   }
 }

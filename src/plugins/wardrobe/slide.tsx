@@ -5,6 +5,8 @@ import { usePaced } from './paced'
 
 /** They are changed this often at most (ms). */
 const PACE = 100
+/** (ms: longer than a held key or stick waits before it repeats) */
+const STILL = 600
 
 export function Slide(props: {
   name: string
@@ -15,12 +17,12 @@ export function Slide(props: {
   /** What takes long to work out is changed more seldom. */
   pace?: number
   pending: Pending
-  /** `go`: changes with the same one are of one drag. */
+  /** `go`: changes with the same one are of one go. */
   onChange: (value: number, go: string) => void
 }) {
   const { name, value, least, most, step, pace = PACE, pending, onChange } = props
   const [now, setNow] = useState(value)
-  const paced = usePaced({ value, pace, pending, onTell: onChange, onElse: setNow })
+  const paced = usePaced({ value, pace, still: STILL, pending, onTell: onChange, onElse: setNow })
   return (
     <label>
       <span>{t(name)}</span>

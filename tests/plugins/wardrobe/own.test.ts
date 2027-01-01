@@ -159,6 +159,15 @@ describe('the dice', () => {
     for (const m of rolls(1, ['face'], hers)) expect([m.palette!.b, m.marks]).toEqual(['#2a1a10', OWN.marks])
   })
 
+  it('take no body that cannot be built so while the build is locked', () => {
+    const wide = { ...boy, build: { girth: 1.15 } } as Model
+    const got = rolls(0, ['build'], wide)
+    for (const m of got) expect(m.build, m.ref).toEqual(wide.build)
+    expect(new Set(got.map((m) => m.ref)).size).toBeGreaterThan(5)
+    // (made as they are, or slimmer, anybody will do)
+    for (const now of [boy, { ...boy, build: { girth: 0.9 } } as Model]) expect(rolls(0, ['build'], now).some((m) => m.ref === 'villagers:iriska')).toBe(true)
+  })
+
   it('make no double of a neighbour', () => {
     const { entries } = repoJson5<{ entries: Array<{ id: string; skin: string; colors: Record<string, string> }> }>(
       'content/villagers/villagers.villagers.json5',
