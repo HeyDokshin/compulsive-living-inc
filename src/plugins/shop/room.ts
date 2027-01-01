@@ -3,7 +3,8 @@
  * looks — wall shelves, crates, lanterns — is data, content/shop/rooms.dressing.json5). Today's goods stand on the shelves along
  * the walls and on the island in the middle — walk up to a thing and Тоша asks if you'll take it. She
  * walks along with you, a step behind and to the side, comes round the counters when called from across the
- * room, and goes behind the till when you stand before it: there you talk about selling and prices. Sold-out things are gone from the shelves until tomorrow.
+ * room, and goes behind the till when you stand before it: there you talk about selling and prices. Sold-out
+ * things are gone from the shelves until tomorrow.
  */
 import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView, type Services } from '@sdk'
 import { makeKeeper, type Keeper, type KeeperLook } from '@shared/keeper'
@@ -61,7 +62,7 @@ export function setupShopRoom(
     /** Called from across the shop she comes at this speed (cells/s); the talk waits for her so long at the most (s). */
     come: { speed: number; within: number }
     /** How close two bodies come, and half the room one takes by the shelves (cells). */
-    body: { apart: number; radius: number }
+    body: { apart: number; radius: number; patience: number }
     /** The light of its lanterns, and the pools of it over the island and the aisles. */
     light: RoomDressing['light']
     pools: RoomDressing['pools']
@@ -310,15 +311,19 @@ export function setupShopRoom(
       tosha.update(dt, opts.talking())
     },
   })
-  // nobody walks through anybody: she steps aside, and where there's nowhere to step the player is held off
+  // nobody walks through anybody: she steps aside, and where there's nowhere to step the player is held off;
+  // leaning on her for a while they squeeze past (the way behind the till is one cell wide), until the two are apart
+  let leaning = 0
   api.systems.add({
     id: 'shopKeeperBody',
     phase: 'postUpdate',
-    run: () => {
+    run: ({ dt }) => {
       if (!tosha || !inside() || inScene()) return
       const keeper = tosha.obj
+      const { apart, patience } = opts.body
       for (const pl of players) {
-        if (!giveWay(keeper.position, pl.transform, opts.body.apart, room)) giveWay(pl.transform, keeper.position, opts.body.apart, room)
+        if (giveWay(keeper.position, pl.transform, apart, room)) leaning = 0
+        else if ((leaning += dt) < patience) giveWay(pl.transform, keeper.position, apart, room)
         break
       }
     },
@@ -342,6 +347,7 @@ export function setupShopRoom(
     tosha = null
     gone()
     met = false
+    leaning = 0
   }
   api.events.on('interior:changed', ({ id }) => {
     if (id !== SHOP_ROOM) return leave()

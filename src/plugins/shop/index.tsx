@@ -144,6 +144,8 @@ export const Config = z.object({
   /** Тоша and you don't come closer than this (cells); her half width by the shelves. */
   keeperApart: z.number().min(0.2).max(2).default(0.8).meta({ label: 'keeper apart', step: 0.05 }),
   keeperRadius: z.number().min(0.05).max(0.5).default(0.3).meta({ label: 'keeper radius', step: 0.05 }),
+  /** With nowhere for her to step aside, she is leaned on so long before one squeezes past (s). */
+  keeperPatience: z.number().min(0).max(10).default(0.6).meta({ label: 'keeper patience (s)', step: 0.1 }),
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
   /** Called from across the shop she comes up at this speed (cells/s), and the close-up waits for her so long at the most (s). */
   comeSpeed: z.number().min(0.5).max(10).default(4.5).meta({ label: 'comes at (cells/s)', step: 0.1 }),
@@ -406,7 +408,7 @@ export default definePlugin({
       look,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
       come: { speed: cfg.comeSpeed, within: cfg.comeWithin },
-      body: { apart: cfg.keeperApart, radius: cfg.keeperRadius },
+      body: { apart: cfg.keeperApart, radius: cfg.keeperRadius, patience: cfg.keeperPatience },
       showing,
       night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
       light: { day: cfg.lanternDay },
