@@ -89,9 +89,11 @@ for (const [level, budget] of Object.entries(BUDGETS)) {
     expect(await page.evaluate(() => game.scheduler.setEnabled('villagers:brains', false))).toBe(true)
     await settled(page, null, SETTLE)
     await run(page, 'time 11:00')
-    // the hour was set a moment ago and its weather eases in over seconds of the game: the morning's mist
+    // the island's weather goes by the date: on some days it is misty at 11, all hour long (snowfall on 1 January 2027)
+    await run(page, 'weather clear')
+    // both were set a moment ago and the weather eases in over seconds of the game: the mist there was before
     // (thirty wisps, a draw each) is still going, and a frame counted meanwhile is the cost of a change of
-    // weather, not of the island at 11 — which has no sprite in view
+    // weather, not of the clear island at 11 — which has no sprite in view
     await page.waitForFunction(
       () => {
         let sprites = 0

@@ -16,6 +16,12 @@ const X = 0.05
 const Z = 0.1
 /** As near to two surfaces as this (of 255), either may be the nearest one: the card counts with fewer digits. */
 const TIE = 0.05
+/**
+ * A card may read a colour of the picture off by so much (of 255): Mesa's software one, under Firefox and WebKit on GitHub, turns
+ * the picture's sRGB into light with fewer digits. A dye makes that several times larger, and between two surfaces it picks the other.
+ */
+const READ = 0.5
+const CORNERS = [-READ, READ].flatMap((r) => [-READ, READ].flatMap((g) => [-READ, READ].map((b) => [r, g, b] as const)))
 
 /** The same row of chances every time. */
 function row(seed: number): () => number {
@@ -78,7 +84,14 @@ async function formula(def: Skinned, dye: Dye, heights: readonly number[]) {
       const want = dyeSpot(def, rules, rgb, X, y, Z)
       if (want !== rgb) changed++
       if (tied(def, rgb, y)) return void ties++
-      const off = Math.max(...want.map((c, k) => Math.abs(c * 255 - got[i * 4 + k]!)))
+      // (how far the card is outside of what the formula gives for the colour and for those right round it)
+      const round = [want, ...CORNERS.map((by) => dyeSpot(def, rules, rgb.map((c, k) => c + by[k]! / 255) as unknown as Rgb, X, y, Z))]
+      const off = Math.max(
+        ...want.map((_, k) => {
+          const all = round.map((c) => c[k]! * 255)
+          return Math.max(Math.min(...all) - got[i * 4 + k]!, got[i * 4 + k]! - Math.max(...all))
+        }),
+      )
       if (off > worst.off) worst = { off, rgb }
     })
     picture.dispose()
