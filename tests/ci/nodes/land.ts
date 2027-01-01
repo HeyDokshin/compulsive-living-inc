@@ -5,24 +5,19 @@
  * ../nodes-land.e2e.ts, which compares the pictures.
  */
 import {
-  BasicShadowMap,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
   DataTexture,
-  DirectionalLight,
-  HemisphereLight,
   LightProbe,
   LinearFilter,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
-  PointLight,
-  Scene,
   ShaderChunk,
   SphereGeometry,
-  WebGLRenderer,
+  type Scene,
 } from 'three'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { renderSurface } from '../../../src/engine/materials/generate'
@@ -31,19 +26,15 @@ import { MAX_SLOTS } from '../../../src/engine/render/ground/decls'
 import { Level } from '../../../src/engine/render/ground/kinds'
 import { landKind } from '../../../src/engine/render/LandMaterials'
 import { applyTerrainLook } from '../../../src/engine/render/look'
-import { NodesBridge } from '../../../src/engine/render/nodes/bridge'
 import { groundNodes } from '../../../src/engine/render/nodes/groundMaterial'
-import { ownShadow } from '../../../src/engine/render/nodes/shadow'
-import { penumbraScale, withPcss } from '../../../src/engine/render/pcss'
-import { createSceneUniforms, type SceneUniforms } from '../../../src/engine/render/SceneUniforms'
+import { withPcss } from '../../../src/engine/render/pcss'
+import type { SceneUniforms } from '../../../src/engine/render/SceneUniforms'
 import { TerrainDetail } from '../../../src/engine/render/terrainDetail'
-import { lightAt } from './hours'
-import { measured, newRenderer } from './measured'
+import { measured } from './measured'
+import { atNoon, type Way } from './noon'
 
 ShaderChunk.shadowmap_pars_fragment = withPcss(ShaderChunk.shadowmap_pars_fragment)!
 
-/** `glsl` and `nodes`: in `WebGLRenderer`. */
-export type Way = 'glsl' | 'nodes' | 'webgl2' | 'webgpu'
 /** `thaw`: snow in patches; `autumn`: leaves on the lawn and rime. */
 export type Season = 'summer' | 'autumn' | 'winter' | 'thaw'
 export interface Land {
@@ -176,34 +167,11 @@ function casters(scene: Scene): void {
   house.castShadow = true
   scene.add(house)
 }
-const [MAP, HALF] = [2048, 18]
 
 async function start({ way, width, height, season, materials, detail = 512, shadows = true, less = false, more = {} }: Land) {
-  const canvas = Object.assign(document.createElement('canvas'), { width, height })
-  const old = way === 'glsl' || way === 'nodes' ? new WebGLRenderer({ canvas, antialias: false }) : null
-  if (way === 'nodes') new NodesBridge(old!).install()
-  const renderer = old ?? (await newRenderer(canvas, way === 'webgpu', less))
-
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = BasicShadowMap
-  const uniforms = createSceneUniforms()
-  const scene = new Scene()
-  scene.background = new Color(0x9fd3e6)
-  const sun = new DirectionalLight()
-  const sky = new HemisphereLight()
-  scene.add(sun, sky)
-  lightAt('noon', undefined, { renderer: old as WebGLRenderer, scene, uniforms, sun, sky, bulb: new PointLight() })
-  sun.castShadow = shadows
-  sun.shadow.mapSize.set(MAP, MAP)
-  Object.assign(sun.shadow.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF, near: 1, far: 70 })
-  sun.shadow.bias = -0.00035
-  sun.shadow.normalBias = 0.035
-  sun.shadow.radius = penumbraScale(0.035, 1, 70, HALF, MAP)
-  if (!old) ownShadow(sun)
+  const { renderer, scene, uniforms, sky } = await atNoon(way, width, height, shadows, less)
   if (more.dark) scene.remove(sky, ...scene.children.filter((o) => o instanceof LightProbe))
   if (!more.bounced) uniforms.gi.uGIBent.value = uniforms.gi.uGIMix.value = 0
-  uniforms.style.uCurve.value = 0.002
-  uniforms.style.uCurveDir.value.set(0, -1)
   applyTerrainLook(uniforms, EngineConfigSchema.parse({}).render, new Color())
   const u = uniforms.terrain
   u.uSnow.value = SNOW[season]

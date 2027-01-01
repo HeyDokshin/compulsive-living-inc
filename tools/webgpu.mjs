@@ -4,11 +4,14 @@
  *
  *   node tools/webgpu.mjs                              a wood of the game's own trees (HEY-337): three's new renderer through WebGPU and WebGL2
  *   node tools/webgpu.mjs --scene land                 plain land (HEY-266): those two, and the renderer of the game with its GLSL and with nodes
+ *   node tools/webgpu.mjs --scene crowd                as many draws as a frame of the game has, each of next to nothing: what the script costs
+ *   … --of frame,twice,scene,shadows                   of the crowd: all of the frame, twice of all, the scene alone, the scene and the sun's map
  *   npm run m1 -- node tools/webgpu.mjs …              on the second Mac
  *   … --season summer,winter                           of the land, one after another: summer, autumn, winter, thaw
  *   … --shadows 0                                      of the land, without the sun's shadows on it
  *   … --less 1 --runs 0                                of the land: by the part of WebGPU old phones have, the pictures alone
  *   … --starts 3 --runs 4 --frames 30 --pixels 3       the browser is started anew so many times: the starts differ more than the runs
+ *   … --every 1 --rest 12                              as in play: a pause before each frame, and the machine does not run at its full speed
  *   … --every 8 --shots <dir> --detail 512             frames between two waits for the card; the pictures; texels of a tile of the land
  *
  * The card is waited for once in some frames: after every one it has too little to do to run at its full speed, and the numbers
@@ -21,7 +24,21 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'vite'
 
-const opts = { scene: 'wood', season: 'summer,winter', shadows: 1, less: 0, starts: 3, runs: 4, frames: 30, every: 8, pixels: 3, detail: 512, shots: '' }
+const opts = {
+  scene: 'wood',
+  season: 'summer,winter',
+  of: 'frame,twice,scene,shadows',
+  shadows: 1,
+  less: 0,
+  starts: 3,
+  runs: 4,
+  frames: 30,
+  every: 8,
+  rest: 0,
+  pixels: 0,
+  detail: 512,
+  shots: '',
+}
 const args = process.argv.slice(2)
 for (let i = 0; i < args.length; i += 2) {
   const key = args[i].replace(/^--/, '')
@@ -36,11 +53,15 @@ const stop = (why) => {
   process.exit(1)
 }
 /** The least each number may be. */
-const LEAST = { shadows: 0, less: 0, starts: 1, runs: 0, frames: 1, every: 1, pixels: 0.01, detail: 1 }
+const LEAST = { shadows: 0, less: 0, starts: 1, runs: 0, frames: 1, every: 1, rest: 0, pixels: 0, detail: 1 }
 for (const [key, least] of Object.entries(LEAST)) if (!(opts[key] >= least && opts[key] < Infinity)) stop(`--${key} is a number, ${least} or more`)
 const SEASONS = ['summer', 'autumn', 'winter', 'thaw']
 const seasons = opts.season.split(',')
 if (seasons.some((s) => !SEASONS.includes(s))) stop(`the seasons are ${SEASONS.join(', ')}`)
+/** Of the crowd: the whole frame of the game, twice as much of all in it, and parts of it. */
+const PARTS = { frame: {}, twice: { times: 2 }, scene: { shadows: false, post: false }, shadows: { post: false } }
+const parts = opts.of.split(',')
+if (parts.some((p) => !(p in PARTS))) stop(`--of is some of ${Object.keys(PARTS).join(', ')}`)
 const middle = (list) => {
   const sorted = [...list].sort((a, b) => a - b)
   return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
@@ -70,6 +91,17 @@ const SCENES = {
       return Object.fromEntries(seasons.map((season) => [season, { season, materials, detail: opts.detail, shadows: !!opts.shadows, less: !!opts.less }]))
     },
   },
+  crowd: {
+    entry: 'tests/ci/nodes/crowd.ts',
+    ways: ['glsl', 'nodes', 'webgl2', 'webgpu'],
+    // (so small a picture is all edges, and where one falls right on a dot the two ways of the card differ)
+    alike: 0.05,
+    // (the card is to have next to nothing to do: the script is what it is about)
+    pixels: 0.1,
+    // (and the script itself to be at its full speed: some hundred frames till then)
+    warm: 50,
+    looks: () => Object.fromEntries(parts.map((part) => [part, PARTS[part]])),
+  },
 }
 const scene = SCENES[opts.scene]
 if (!scene) {
@@ -88,7 +120,7 @@ const files = {
   '/trees.glb': ['model/gltf-binary', readFileSync('content/nature/models/trees.glb')],
   '/trees_fine.glb': ['model/gltf-binary', readFileSync('content/nature/models/trees_fine.glb')],
 }
-const height = Math.round(Math.sqrt((opts.pixels * 1e6 * 9) / 16))
+const height = Math.round(Math.sqrt(((opts.pixels || scene.pixels || 3) * 1e6 * 9) / 16))
 const width = Math.round((height * 16) / 9)
 
 /** The way each is set against, and what the difference tells. */
@@ -162,7 +194,7 @@ async function measure(name, told, nth) {
       await page.evaluate(async (all) => void (globalThis.drawn = await start(all)), { ...told, way, webgpu: way === 'webgpu', width, height })
       pages[way] = page
     }
-    const draw = (way, count, every) => pages[way].evaluate(([n, k]) => globalThis.drawn.draw(n, k), [count, every])
+    const draw = (way, count, every) => pages[way].evaluate(([n, k, rest]) => globalThis.drawn.draw(n, k, rest), [count, every, opts.rest])
     const weight = {}
     for (const way of scene.ways) {
       const { calls, triangles } = await draw(way, 5, opts.every)
@@ -182,6 +214,7 @@ async function measure(name, told, nth) {
       console.log(`from ${scene.ways[0]} (of 255): ${far.map(({ mean, most }, i) => `${scene.ways[i + 1]} ${mean.toFixed(3)}, at most ${most}`).join('; ')}`)
       if (far.some(({ mean }) => mean > scene.alike)) throw new Error('the pictures are not the same')
     }
+    if (opts.runs && scene.warm) for (const way of scene.ways) await draw(way, scene.warm, opts.every)
     const got = Object.fromEntries(scene.ways.map((way) => [way, { ms: [], cpu: [] }]))
     for (let run = 0; run < opts.runs; run++)
       for (const way of run % 2 ? scene.ways.toReversed() : scene.ways) {
@@ -211,6 +244,9 @@ for (const [name, told] of Object.entries(scene.looks())) {
   for (const [way, other, what] of AGAINST) {
     if (!scene.ways.includes(other)) continue
     const by = starts.map((s) => (s[way].ms / s[other].ms - 1) * 100)
-    console.log(`  ${middle(by) > 0 ? '+' : ''}${middle(by).toFixed(1)} %  ${what}   by starts ${by.map((v) => v.toFixed(1)).join(', ')}`)
+    const more = middle(starts.map((s) => s[way].cpu - s[other].cpu))
+    console.log(
+      `  ${middle(by) > 0 ? '+' : ''}${middle(by).toFixed(1)} %  ${what}   by starts ${by.map((v) => v.toFixed(1)).join(', ')}; the script ${more > 0 ? '+' : ''}${more.toFixed(2)} ms`,
+    )
   }
 }

@@ -2,7 +2,7 @@
  * A page that draws one scene over and over, and how long it takes: the card waited for after each frame, or once in some. For
  * three's new renderer by either way, and for the one the game has (tools/webgpu.mjs).
  */
-import { type Camera, HalfFloatType, NearestFilter, type Scene, WebGLRenderer, WebGLRenderTarget } from 'three'
+import { type Camera, HalfFloatType, NearestFilter, type Scene, type Texture, WebGLRenderer, WebGLRenderTarget } from 'three'
 import { RenderTarget, WebGPURenderer } from 'three/webgpu'
 
 export interface Drawn {
@@ -36,13 +36,14 @@ export async function newRenderer(canvas: HTMLCanvasElement, webgpu: boolean, le
   return renderer
 }
 
-/** `move`: what changes from frame to frame, by the time (seconds). */
+/** `move`: what changes from frame to frame, by the time (seconds); `after`: what is drawn over the scene, into pictures of its own. */
 export async function measured(
   renderer: WebGPURenderer | WebGLRenderer,
   scene: Scene,
   camera: Camera,
   [width, height]: [number, number],
   move: (time: number) => void,
+  after?: (seen: Texture) => void,
 ) {
   const old = renderer instanceof WebGLRenderer ? renderer : null
   const fresh = old ? null : (renderer as WebGPURenderer)
@@ -51,6 +52,8 @@ export async function measured(
   const options = { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter } as const
   const into = old ? new WebGLRenderTarget(width, height, options) : new RenderTarget(width, height, options)
   ;(renderer as WebGLRenderer).setRenderTarget(into as WebGLRenderTarget)
+  // (all a frame draws is counted, not the last of its passes)
+  renderer.info.autoReset = false
   move(3)
   await renderer.compileAsync(scene, camera)
 
@@ -75,14 +78,19 @@ export async function measured(
     inside?._nodes.nodeFrame.update()
     move(3 + (time = (time + 1) % 60) * 0.02)
     renderer.render(scene, camera)
+    if (after) {
+      after(into.texture)
+      ;(renderer as WebGLRenderer).setRenderTarget(into as WebGLRenderTarget)
+    }
     // (WebGPU hands its work over as it goes; WebGL would hold it back till it is asked for something)
     backend.gl?.flush()
   }
   return {
-    /** `count` times `every` frames, the card waited for after each `every`. */
-    async draw(count: number, every: number): Promise<Drawn> {
+    /** `count` times `every` frames, the card waited for after each `every`; `rest`: milliseconds with nothing to do before each, not counted. */
+    async draw(count: number, every: number, rest = 0): Promise<Drawn> {
       const out: Drawn = { ms: [], cpu: [], calls: 0, triangles: 0 }
       for (let i = 0; i < count; i++) {
+        if (rest) await new Promise((done) => setTimeout(done, rest))
         const from = performance.now()
         for (let k = 0; k < every; k++) {
           renderer.info.reset()

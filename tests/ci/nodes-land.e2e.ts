@@ -7,7 +7,8 @@ import JSON5 from 'json5'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build, type Rollup } from 'vite'
-import type { Land, Season, Way } from './nodes/land'
+import type { Land, Season } from './nodes/land'
+import type { Way } from './nodes/noon'
 
 declare const start: (land: object) => Promise<{ picture(): Promise<string> }>
 
