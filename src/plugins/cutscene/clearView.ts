@@ -87,8 +87,8 @@ export function clearView(api: PluginApi, eyes: () => number, tops: () => Tops |
         const y = f.y + eyes() + uy * (d - AHEAD)
         const z = Math.floor(fz + uz * d)
         const wall = indoors && api.world.isSolid(x, Math.floor(f.y + WALL), z)
-        // (so far over the counter here, if there is one)
-        const over = api.world.isSolid(x, Math.floor(f.y), z) ? y - f.y - (known?.(x, z) ?? COUNTER) : REACH
+        // (so far over the counter here, if there is one: it stands on the floor, whoever sits behind it)
+        const over = api.world.isSolid(x, Math.floor(f.y), z) ? y - Math.floor(f.y) - (known?.(x, z) ?? COUNTER) : REACH
         const solid = wall || over < chin || api.world.isSolid(x, Math.floor(y), z)
         // (the lower it goes, the more what lies there is in the way)
         const low = !solid && over < LIES ? ((LIES - over) / LIES) ** 2 * THINGS : 0

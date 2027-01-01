@@ -15,7 +15,14 @@ const EYES = 1.05
 
 type Spot = readonly [x: number, z: number]
 /** Where a talk of these two is filmed from when the cells `counter` says so of hold something a block high. */
-const filmed = (counter: (x: number, z: number) => boolean, hero: Spot, keeper: Spot, front?: number, tops?: (x: number, z: number) => number | undefined) => {
+const filmed = (
+  counter: (x: number, z: number) => boolean,
+  hero: Spot,
+  keeper: Spot,
+  front?: number,
+  tops?: (x: number, z: number) => number | undefined,
+  seat = 0,
+) => {
   const world = { surfaceY: () => FLOOR, blockerAt: () => undefined, isSolid: (x: number, y: number, z: number) => y === FLOOR && counter(x, z) }
   const api = { world, interiors: { current: 'test:room' }, entities: { query: () => [] } } as unknown as PluginApi
   const hiding = clearView(
@@ -24,6 +31,7 @@ const filmed = (counter: (x: number, z: number) => boolean, hero: Spot, keeper: 
     () => tops,
   )
   const [a, b] = [keeper, hero].map(([x, z]) => ({ x, y: FLOOR, z })) as [Record<'x' | 'y' | 'z', number>, Record<'x' | 'y' | 'z', number>]
+  a.y += seat
   const input: ShotInput = { px: b.x, py: FLOOR, pz: b.z, nx: a.x, ny: FLOOR, nz: a.z, viewYaw: 45, flip: false, turn: 0, aspect: 1.7, low: false, lens, cfg }
   const hidden = (s: ReturnType<typeof shotFor>) => hiding(s, a, b) + (front === undefined ? 0 : fromBehind(s.yaw, front, FRONT))
   clearest(input, ways, RISES, shotFor, hidden)
@@ -100,6 +108,14 @@ describe('a talk over a desk', () => {
     const { shot, rise } = filmed(desk, hero, [9, 1.3], 0)
     expect(Math.abs(angleDiff(shot.yaw, 0))).toBeLessThanOrEqual(FRONT)
     expect(rise).toBe(0)
+  })
+
+  it('whoever sits raised behind it is seen over it no worse than standing', () => {
+    for (const x of [8.1, 9, 9.9]) {
+      const [stands, sits] = [0, 0.3].map((seat) => filmed(desk, [x, 3.3], [9, 1.3], 0, undefined, seat))
+      expect(sits!.rise).toBe(0)
+      expect(sits!.hidden).toBeLessThan(stands!.hidden)
+    }
   })
 
   it('the side taken is kept as the player steps up, when the usual view is square to neither', () => {
