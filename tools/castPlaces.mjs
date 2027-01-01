@@ -653,7 +653,7 @@ export const PLACES = {
         put.push(
           game.entities.spawn({
             transform: { x: lawn.x, y: lawn.y, z: lawn.z + 1.2, rotY: 0 },
-            model: { shape: 'voxel', ref: 'festivals:firefly_jar_default', size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+            model: { shape: 'voxel', ref: 'festivals:firefly_jar', size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
           }),
         )
         Object.assign(globalThis, { __furniture: put })
