@@ -24,11 +24,11 @@ export function Face({ src, size }: { src: Promise<string> | string | undefined;
   )
 }
 
-/** What somebody says about what is on the sheet, in a cell of its own: their face and their words (a `[mood]` before them is not shown). */
-export function Said({ face, name, text }: { face: Promise<string> | string; name: string; text: string }) {
+/** What somebody says about what is on the sheet, in a cell of its own: their face (none: it is only written there) and their words (a `[mood]` before them is not shown). */
+export function Said({ face, name, text }: { face?: Promise<string> | string; name: string; text: string }) {
   return (
     <div class="cl-said" role="status" key={text}>
-      <Face src={face} size={58} />
+      {face && <Face src={face} size={58} />}
       <span>
         <b>{name}</b>
         {withIcons(text.replace(/\[[a-z]+\]\s*/g, '').trim())}

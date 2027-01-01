@@ -4,7 +4,8 @@
  * end, not at all at its root). Shadows and silhouettes bend along: it is the same skeleton.
  */
 import { Bone, BufferAttribute, Matrix4, Vector3, type Object3D, type SkinnedMesh } from 'three'
-import { smooth } from './motion'
+import { smooth } from './motion.ts'
+import type { Twitch, Wag } from './softDrive'
 import type { ModelDef } from './defs'
 
 export type SoftPart = NonNullable<NonNullable<ModelDef['skinned']>['soft']>[number]
@@ -20,6 +21,11 @@ export interface Hanging {
   most: number
   /** How far the body it carries reaches below its end (the file's units, at rest): so far over the ground it stays. */
   under?: number
+  /** So many times its size under a hat that covers the head. */
+  tuck?: number
+  /** What it does by itself, and what it turns about then (a unit, in the axes of what it hangs on). */
+  wag?: Wag & { about: Vector3 }
+  twitch?: Twitch & { about: Vector3 }
 }
 
 /** How much of the body at (x, y, z) (bind pose, the file's units) goes with a part: 0…1. */
@@ -53,7 +59,8 @@ function handOver(index: BufferAttribute, weight: BufferAttribute, vertex: numbe
   weight.setComponent(vertex, least, others > 0 ? share : 1)
 }
 
-const sides = (p: SoftPart): SoftPart[] => (p.mirror ? [p, { ...p, from: [-p.from[0], p.from[1], p.from[2]], to: [-p.to[0], p.to[1], p.to[2]] }] : [p])
+/** A part and, of a pair, the one on the other side. */
+export const sides = (p: SoftPart): SoftPart[] => (p.mirror ? [p, { ...p, from: [-p.from[0], p.from[1], p.from[2]], to: [-p.to[0], p.to[1], p.to[2]] }] : [p])
 
 /** Give the body (as it stands in the file) a bone for each part it has the parent bone of. */
 export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Hanging[] {
@@ -76,10 +83,26 @@ export function addSoftBones(scene: Object3D, parts: readonly SoftPart[]): Hangi
     bone.updateMatrixWorld(true)
     let low = part.to[1]
     for (const mesh of meshes) low = Math.min(low, take(mesh, parent as Bone, bone, part, inScene))
-    out.push({ object: bone, tip, freq: part.freq, damp: part.damp, most: part.most, under: part.to[1] - low })
+    const hanging: Hanging = { object: bone, tip, freq: part.freq, damp: part.damp, most: part.most, under: part.to[1] - low, tuck: part.tuck }
+    // a tail goes to its left, or up; an ear goes back
+    if (part.wag) hanging.wag = { ...part.wag, about: aboutFor(part, part.wag.up ? UP : aside(part), place) }
+    if (part.twitch) hanging.twitch = { ...part.twitch, about: aboutFor(part, BACK, place) }
+    out.push(hanging)
   }
   return out
 }
+
+const UP = new Vector3(0, 1, 0)
+const BACK = new Vector3(0, 0, -1)
+
+const alongOf = (part: SoftPart) => new Vector3(...part.to).sub(new Vector3(...part.from))
+/** To the left of a tail that points back, along the ground (of one that hangs straight down: to the character's left). */
+function aside(part: SoftPart): Vector3 {
+  const way = alongOf(part).cross(UP)
+  return way.lengthSq() > 1e-8 ? way : way.set(1, 0, 0)
+}
+/** What a part turns about for its end to go `way` (the character's axes); given in the axes `place` leads to. */
+const aboutFor = (part: SoftPart, way: Vector3, place: Matrix4) => alongOf(part).cross(way).transformDirection(place)
 
 /** Returns how low the skin that went with it reaches. */
 function take(mesh: SkinnedMesh, parent: Bone, bone: Bone, part: SoftPart, inScene: Matrix4): number {

@@ -1,9 +1,8 @@
 /** Seen from its own eyes: where they are, and the head that is not drawn. */
-import { Group, Mesh, Object3D } from 'three'
+import { Group, Mesh, MeshStandardMaterial, Object3D } from 'three'
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { HiddenHead, OwnEyes, type OwnHead } from '../../../src/engine/render/ownHead'
-import { Shown } from '../../../src/engine/render/shownIn'
 
 const cfg = EngineConfigSchema.parse({}).camera
 const FRAME = 1 / 60
@@ -73,19 +72,31 @@ describe('the head not drawn', () => {
     expect(b.shown.at(-1)).toBe(true)
   })
 
-  it('of a figure made of parts still casts its shadow', () => {
-    const view = new Group()
-    view.userData = { rig: 'a:b', shown: Shown.Both }
-    const head = new Group()
-    head.name = 'head'
-    const hat = new Mesh()
-    const body = new Mesh()
-    view.add(head.add(hat), body)
+  it('takes what is worn on it along: no brim before the eyes, and its shadow stays', () => {
+    const { view, bone } = figure()
+    const [hat, glass, coat] = [new MeshStandardMaterial(), new MeshStandardMaterial({ depthWrite: false }), new MeshStandardMaterial()]
+    const worn = new Mesh(undefined, [hat, glass])
+    const thing = new Group()
+    bone.add(thing)
+    view.add(new Mesh(undefined, coat))
+    const drawn = () => [hat, glass, coat].map((m) => [m.colorWrite, m.depthWrite])
     const heads = new HiddenHead()
     heads.hide(view)
-    expect([hat.layers.mask, body.layers.mask]).toEqual([Shown.Shadow, Shown.Both])
-    // (`EntityRenderer.showIn` puts the view into its drawings anew when that is not known)
+    // (its model is read later)
+    thing.add(worn)
+    heads.hide(view)
+    heads.hide(view)
+    expect(drawn()).toEqual([
+      [false, false],
+      [false, false],
+      [true, true],
+    ])
+    expect(worn.visible && hat.visible).toBe(true)
     heads.hide(null)
-    expect(view.userData.shown).toBeUndefined()
+    expect(drawn()).toEqual([
+      [true, true],
+      [true, false],
+      [true, true],
+    ])
   })
 })

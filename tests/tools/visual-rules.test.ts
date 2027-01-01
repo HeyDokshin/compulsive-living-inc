@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { glbInfo } from '../../tools/glbInfo.mjs'
-import { repoPath } from '../helpers/content'
+import { repoJson5, repoPath } from '../helpers/content'
 
 /** A GLB file of one triangle, with a PNG header of the given size as its picture (if any). */
 function glb(picture?: { width: number; height: number }): Uint8Array {
@@ -61,7 +61,7 @@ interface Limit {
   /** Graphics memory (MB). */
   memory: number
 }
-const CHARACTER: Limit = { triangles: 48_000, picture: 1024, memory: 15 }
+const CHARACTER: Limit = { triangles: 30_000, picture: 1024, memory: 15 }
 const LIGHT: Limit = { triangles: 12_000, picture: 512, memory: 4 }
 const FURNITURE: Limit = { triangles: 29_000, picture: 1024, memory: 14 }
 const SMALL: Limit = { triangles: 9_000, picture: 1024, memory: 6 }
@@ -102,6 +102,8 @@ const files = readdirSync(CONTENT, { recursive: true, encoding: 'utf8' })
   .map((f) => f.split('\\').join('/'))
   .filter((f) => f.endsWith('.glb'))
 const idOf = (file: string) => `${file.split('/')[0]}/${basename(file, '.glb')}`
+/** The files that are characters (not their light copies). */
+const characters = [...new Set(files.map(idOf))].filter((id) => !PACKS[id] && !id.endsWith('_light'))
 
 describe('the model files', () => {
   it('are found, and every pack with limits of its own is one of them', () => {
@@ -121,8 +123,19 @@ describe('the model files', () => {
 
   it('every character has a light copy', () => {
     const ids = new Set(files.map(idOf))
-    const characters = [...ids].filter((id) => !PACKS[id] && !id.endsWith('_light'))
     expect(characters.length).toBeGreaterThan(0)
     expect(characters.filter((id) => !ids.has(`${id}_light`))).toEqual([])
+  })
+
+  it('every skinned character says what it is made of', () => {
+    const packs = [...new Set(characters.map((id) => id.split('/')[0]!))]
+    const defs = packs
+      .flatMap((p) => repoJson5<{ id: string; skinned?: { surfaces?: { is: string }[] } }[]>(`content/${p}/models.json5`))
+      .filter((m) => m.skinned)
+    // a file nobody has described is a character too
+    expect(defs.map((m) => m.id.replace(':', '/')).sort()).toEqual([...characters].sort())
+    // (what covers the body, not only its clothes: without it a coat has no fur and lies in the light like cloth)
+    const covered = (is: string) => ['fur', 'hair', 'skin', 'wool'].includes(is)
+    expect(defs.filter((m) => !m.skinned!.surfaces?.some((s) => covered(s.is))).map((m) => m.id)).toEqual([])
   })
 })

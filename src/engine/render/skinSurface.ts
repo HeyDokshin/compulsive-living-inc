@@ -13,8 +13,11 @@ import type { FurLayers } from '../models/skinFur'
 import type { SceneUniforms } from './SceneUniforms'
 import { SHEEN_GLSL } from './sheen'
 import { skinDetail } from './skinDetail'
-import { BROW_GLSL, FACE_GLSL, type SkinFace } from './skinFace'
+import { FACE_GLSL, LIFT_GLSL, type SkinFace } from './skinFace'
+import { SKIN_LAMPS, SKIN_LIGHT_GLSL } from './skinLight'
 import { stylize } from './style'
+import { WIND_DELAY, WIND_DIR } from './wind'
+import { WET_GLOSS, WORN_COVER, WORN_GLSL } from './wornShader'
 
 /** How many detail tiles lie along one of the file's units (a character is about 1.9 of them tall). */
 const TILES = 5
@@ -22,25 +25,29 @@ const TILES = 5
  * The surface of a skinned character. Its file brings the picture and the relief; what it is made of comes with the
  * vertices (`kindA`: skin, fur, hair, wool; `kindB`: cloth, leather, metal, gloss — see `models/skinKinds.ts`), and
  * each answers the light in its own way:
+ * - ears let the sun behind them through (`thin`, same file);
  * - skin lets it a little way in: the terminator is wide and warm, never grey;
  * - fur and wool are soft at the edges, hair has a band of light across its strands;
  * - leather, metal, eyes and noses have highlights, cloth has none.
+ * Snow lies on it and rain wets it by itself (`wornShader.ts`), not as on the things around (`surfaceWeather.ts`).
  */
 const DECLS = /* glsl */ `
-uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uMatFade;
+uniform float uRim, uRimBack, uSheen, uBump, uShade, uFill, uFillFeet, uFillDark, uRimSun, uRimLamp, uEarGlow, uMatFade;
 uniform sampler2D uSkinDetail;
 varying vec4 vKindA, vKindB;
 varying vec3 vBindAt, vBindN, vDown;
 uniform vec4 uNeck;
-varying float vBeheaded;
+varying float vBeheaded, vThin;
 ${SHEEN_GLSL}
+${SKIN_LIGHT_GLSL}
 ${FACE_GLSL}
+${WORN_GLSL}
 `
 
 const SURFACE = /* glsl */ `
   float eyeShine = 0.0, eyeSpark = 0.0, laidFlat = 0.0;
   // (between two materials a vertex is half of each)
-  vec4 kindA = vKindA, kindB = vKindB;
+  vec4 kindA = vKindA, kindB = max(vKindB, 0.0);
   float grainH = 0.5;
   if (uMatFade > 0.01) {
     float worn = kindA.y + kindA.z + kindA.w + kindB.x + kindB.y;
@@ -53,7 +60,9 @@ const SURFACE = /* glsl */ `
       diffuseColor.rgb *= 1.0 + (grainH - 0.5) * mix(0.52, 0.32, clamp(kindA.y + kindA.z * 0.6, 0.0, 1.0));
     }
   }
-  if (vBindAt.z > uEyeFront) {
+  // (glasses before the eyes are not the face: a lid does not close over their rim. Below 0: metal of a light character, which only this asks of)
+  if (vBindAt.z > uEyeFront && abs(vKindB.z) < 0.5) {
+    if (kindA.z < 0.5) skinBrow(vBindAt.xy, diffuseColor.rgb); // (a lock of hair hangs over a brow)
     skinMouth(vBindAt.xy, diffuseColor.rgb, laidFlat);
     skinEye(vBindAt.xy, uEyeR, -1.0, uEyeLids.x, diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
     skinEye(vBindAt.xy, uEyeL, 1.0, max(uEyeLids.x, uEyeLids.z), diffuseColor.rgb, eyeShine, eyeSpark, laidFlat);
@@ -109,7 +118,10 @@ normal *= faceDirection;
   }
 `
 
-/** \`directLight\` after the lights' loops is the sun with its shadow in it. */
+/**
+ * \`directLight\` after the lights' loops is the sun with its shadow in it. Of the lamps (a room's here, the island's in
+ * \`lampShade.ts\`): all their light at this spot, and what of it falls on the edge (were this one).
+ */
 const SUN = /* glsl */ `#include <lights_fragment_begin>
   vec3 sunDir = vec3(0.0, 1.0, 0.0), sunCol = vec3(0.0), sunFull = vec3(0.0);
   #if NUM_DIR_LIGHTS > 0
@@ -117,6 +129,7 @@ const SUN = /* glsl */ `#include <lights_fragment_begin>
     sunCol = directLight.color;
     sunFull = directionalLights[0].color;
   #endif
+  ${SKIN_LAMPS}
 `
 
 const LIGHT = /* glsl */ `
@@ -131,8 +144,10 @@ const LIGHT = /* glsl */ `
     float sun = clamp(full / 1.5, 0.0, 1.0);
     float reached = full > 0.0001 ? clamp(dot(sunCol, LUMA) / full, 0.0, 1.0) : 1.0;
     vec3 ambient = reflectedLight.indirectDiffuse;
-    // what the ground, the grass and the air around give back: a figure never sinks into its own shade
-    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv);
+    // what the ground, the grass and the air around give back: a figure never sinks into its own shade, its face least of
+    // all; and nearly black paws and boots take more of it, or they were holes in the picture
+    float fillShare = skinFillAt(vBindAt.y, uFillFeet, uMouth.y) + skinFillDark(dot(diffuseColor.rgb, LUMA), full, uFillDark);
+    outgoingLight += ambient * uFill * (0.55 + 0.45 * ndv) * fillShare;
     // the light goes a little round the form, and through skin: warm where it comes out
     float into = 0.22 + 0.26 * skin + 0.14 * soft;
     float round_ = max(0.0, (ndl + into) / (1.0 + into)) - max(0.0, ndl);
@@ -141,11 +156,14 @@ const LIGHT = /* glsl */ `
     // the far side and one's own shadow: deeper, and warmer for skin (less of the blue and green goes)
     float shade = (1.0 - sheenForm(dot(formN, sunDir), mix(1.0, reached, 0.8), sun, uShade));
     outgoingLight *= 1.0 - shade * mix(mix(vec3(0.6, 0.7, 0.7), vec3(0.3, 0.46, 0.46), fur), vec3(0.05, 0.4, 0.42), skin);
-    // the edge: the sky behind, and the sun coming through the fuzz (its own colour, no brighter than it is lit)
-    float edge = pow(1.0 - ndv, 3.0);
-    float back = pow(clamp(dot(-eye, sunDir), 0.0, 1.0), 1.6) * (0.35 + 0.65 * reached);
-    outgoingLight += (ambient * uRim * 1.6 + diffuseColor.rgb * sunFull * (back * uRimBack * 0.5)) * edge * (0.45 + 0.9 * soft);
-    outgoingLight += diffuseColor.rgb * sunCol * (sheenFuzz(0.0, ndv, ndl) * 0.8 * soft);
+    // the sun behind an ear comes through it (before the edge: there is less room left for that)
+    outgoingLight += diffuseColor.rgb * sunFull * skinEarGlow(vThin, ndl, reached) * uEarGlow * (1.0 - snowed);
+    // the edge: the sky behind, the sun through the fuzz and on its side, the lamps (its own colour, hardly brighter than
+    // it is where the light falls full on it: a white halo it is not). The inside of a sleeve has no edge in the light
+    float outside = gl_FrontFacing ? 1.0 : 0.0;
+    vec3 rim = skinEdge(ambient, diffuseColor.rgb * sunCol, diffuseColor.rgb * sunFull, diffuseColor.rgb * lampsEdge * outside, reached, ndv, outside > 0.5 ? ndl : min(ndl, 0.0), clamp(dot(-eye, sunDir), 0.0, 1.0), soft);
+    float lit = skinFullLight(dot(diffuseColor.rgb * (sunFull * RECIPROCAL_PI + lampsFull), LUMA), dot(ambient, LUMA), uFill, fillShare);
+    outgoingLight += rim * skinEdgeKept(dot(outgoingLight, LUMA), dot(rim, LUMA), lit);
     // hair and fur: a band of light across the strands, broken as strands are
     float strands = hair + fur * 0.4;
     if (strands > 0.02) {
@@ -163,19 +181,28 @@ const LIGHT = /* glsl */ `
       band *= smoothstep(0.1, 0.6, runs) * (0.55 + 0.9 * grainH);
       outgoingLight += (diffuseColor.rgb * 1.7 + vec3(0.035, 0.03, 0.026)) * (sunCol * lit + ambient * 0.0) * (band * uSheen * 1.7 * strands);
     }
-    // leather, metal, noses and eyes
-    float gloss = clamp(kindB.y * 0.3 + kindB.z * 0.86 + kindB.w * 0.7 + skin * 0.07, 0.0, 1.0) * (1.0 - eyeShine) + eyeShine * 0.6;
+    // leather, metal, noses and eyes (the hollow of a mouth in a beak does not shine as the beak does)
+    float gloss = clamp(kindB.y * 0.3 + kindB.z * 0.86 + kindB.w * 0.7 + skin * 0.07, 0.0, 1.0) * (1.0 - max(eyeShine, 0.8 * laidFlat)) + eyeShine * 0.6;
+    ${WET_GLOSS}
     float metal = kindB.z * (1.0 - eyeShine);
     if (gloss > 0.03) {
+      vec3 tint = mix(vec3(1.0), diffuseColor.rgb * 1.6, metal);
+      float sheen = mix(0.55, 1.0, metal);
       vec3 hv = normalize(sunDir + eye);
       float ndh = max(0.0, dot(normal, hv));
       vec3 mirror = reflect(-eye, normal);
       float up = dot(mirror, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
       // (no room to mirror here: the sky above, the ground below)
       vec3 around = irradiance * RECIPROCAL_PI * mix(0.35, 1.25, smoothstep(-0.35, 0.5, up));
-      vec3 tint = mix(vec3(1.0), diffuseColor.rgb * 1.6, metal);
       outgoingLight = mix(outgoingLight, outgoingLight * 0.55, metal);
-      outgoingLight += tint * sunCol * sheenHighlight(gloss, ndh, ndl) * mix(0.55, 1.0, metal);
+      outgoingLight += tint * sunCol * (sheenHighlight(gloss, ndh, ndl) * sheen);
+      if (uRimLamp > 0.0 && lampsFull.g > 0.001) {
+        // (one highlight for all the lamps, from where most of their light comes: the nearest; between two as bright there is less of it)
+        vec3 way = lampsWay + (viewMatrix * vec4(lampsOutdoors, 0.0)).xyz;
+        vec3 lampDir = normalize(way + vec3(0.0, 1e-5, 0.0));
+        float one = min(1.0, length(way) / lampsFull.g);
+        outgoingLight += tint * lampsFull * (PI * uRimLamp * one * sheenHighlight(gloss, max(0.0, dot(normal, normalize(lampDir + eye))), dot(normal, lampDir)) * sheen);
+      }
       outgoingLight += tint * around * (metal * 0.75 + gloss * pow(1.0 - ndv, 4.0) * 0.5);
     }
     // the light in the eyes: of the sky, so they are alive in shade and calm at night
@@ -185,14 +212,28 @@ const LIGHT = /* glsl */ `
 
 /** Hairs: how long (the file's units), how many along one of them, how much the tips hang down. */
 const HAIR = { long: 0.015, dense: 88, hang: 0.55 } as const
+/** How far (shares of their length) the tips go with a light breeze: to and fro always, and over in the hardest gust. */
+const COMBED = { flutter: 0.06, gust: 0.4 } as const
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n))
 
-/** A layer of fur is the skin moved out along its normals, combed down… */
+/** A layer of fur is the skin moved out along its normals, combed down and by the wind… */
 const LAYER_VERTEX = /* glsl */ `
   vLayer = (float(gl_InstanceID) + 1.0) / uLayers;
   // (short about the eyes and the mouth: the lines of the face stay)
   float plain = uEyeFront > 100.0 || position.z < 0.0 ? 1.0 : min(length((position.xy - uMouth.xy) * vec2(0.8, 1.1)), min(length(position.xy - uEyeR.xy), length(position.xy - uEyeL.xy)) + 0.02);
-  transformed += (normal + vec3(0.0, -${f(HAIR.hang)} * vLayer, 0.0)) * (vLayer * ${f(HAIR.long)} * uGrown * kindA.y * mix(0.22, 1.0, smoothstep(0.05, 0.19, plain)));
+  vec3 combed = vec3(0.0, -${f(HAIR.hang)}, 0.0);
+  if (uFurWind > 0.0) {
+    // (the wind in the axes of the file: back through the place it stands in and through its bones)
+    vec3 blows = vec3(${f(WIND_DIR[0])}, 0.0, ${f(WIND_DIR[1])}) * mat3(modelMatrix);
+    #ifdef USE_SKINNING
+      blows = blows * mat3(skinMatrix);
+    #endif
+    float gust = uGust.w * windGust(modelMatrix[3].xz, ${WIND_DELAY.fur.toFixed(2)});
+    vec3 over = normalize(blows) * (uWind * uFurWind * (${f(COMBED.gust)} * gust + ${f(COMBED.flutter)} * sin(uTime * 5.0 + dot(position, vec3(9.0, 7.0, 8.0)))));
+    // (along the skin: hairs are neither pressed into it nor drawn out)
+    combed += over - normal * dot(over, normal);
+  }
+  transformed += (normal + combed * vLayer) * (vLayer * ${f(HAIR.long)} * uGrown * kindA.y * mix(0.22, 1.0, smoothstep(0.05, 0.19, plain)));
 `
 /** …of which only the hairs' cross-sections are left; none over the eyes and the mouth. */
 const LAYER_FRAGMENT = /* glsl */ `
@@ -240,12 +281,12 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded;\n' +
-          BROW_GLSL,
+        '#include <common>\nattribute vec4 kindA, kindB;\nattribute float bare, thin;\nvarying vec4 vKindA, vKindB;\nvarying vec3 vBindAt, vBindN, vDown;\nuniform vec4 uNeck;\nuniform float uHeadBone;\nvarying float vBeheaded, vThin;\n' +
+          LIFT_GLSL,
       )
       .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; vBindAt = position; vBindN = normal; vBeheaded = 0.0;\ntransformed.y += browLift(position);',
+        '#include <begin_vertex>\nvKindA = kindA; vKindB = kindB; if (bare < 0.0) vKindB.z = -1.0; vBindAt = position; vBindN = normal; vBeheaded = 0.0; vThin = thin;\ntransformed.y += faceLift(position);',
       )
       .replace('#include <skinning_vertex>', NECK)
       .replace(
@@ -261,15 +302,15 @@ export function skinSurface(uniforms: SceneUniforms, src: MeshStandardMaterial, 
     if (fur)
       shader.vertexShader = shader.vertexShader.replace(
         '#include <common>',
-        '#include <common>\nuniform float uLayers, uGrown;\nuniform vec4 uMouth;\nvarying float vLayer;',
+        '#include <common>\nuniform float uLayers, uGrown, uFurWind;\nvarying float vLayer;',
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + (fur ? 'varying float vLayer;\n' : '') + DECLS)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + (fur ? LAYER_FRAGMENT : '') + SURFACE + COLLAR_INSIDE)
-      .replace('#include <normal_fragment_maps>', RELIEF)
+      .replace('#include <normal_fragment_maps>', RELIEF + WORN_COVER)
       .replace('#include <lights_fragment_begin>', SUN)
       .replace('#include <opaque_fragment>', LIGHT + '#include <opaque_fragment>')
   }
   material.customProgramCacheKey = () => (fur ? 'skin-fur' : 'skin-surface')
-  return stylize(uniforms, material)
+  return stylize(uniforms, material, { lamps: 'skin' })
 }

@@ -94,6 +94,17 @@ describe('what is told, and what a bad file costs', () => {
     expect(c.get('p')).toEqual({ speed: 2, nested: { on: true, color: '#fff' } })
   })
 
+  it('a value the game no longer has does not stop it: what is gone from the config is passed over', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const c = new ConfigService()
+    // (the faces drawn on heads of voxels)
+    c.setFileData('engine', { render: { characters: { faces: false, furFrom: 2, bump: 0.3 } } })
+    const v = c.define('engine', EngineConfigSchema, 'engine')
+    expect(v.render.characters.bump).toBe(0.3)
+    expect(v.render.characters).not.toHaveProperty('faces')
+    expect(error).not.toHaveBeenCalled()
+  })
+
   it('what the game keeps moving is live in the config and stays out of the file', () => {
     const c = new ConfigService()
     c.setFileData('p', { nested: { color: '#abc' } })

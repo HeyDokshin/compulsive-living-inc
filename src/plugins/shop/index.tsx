@@ -7,6 +7,7 @@
  * new; inside she walks along with you. From the counter you can also open the sell box and prices.
  */
 import { definePlugin, type Finish, pickDaily, signal, z, type Entity, type PluginApi, type ReadonlySignal, type RegistryEntry, registerStrings, t } from '@sdk'
+import { MOST_TEMPO } from '@shared/idle'
 import { hangSigns } from '@shared/signboard'
 import { drawOnPlot } from '@shared/smallPlot'
 import { setupCatalogue } from './catalogue'
@@ -87,6 +88,8 @@ export interface Shop {
 declare module '@sdk' {
   interface Components {
     shopStall?: Record<string, never>
+    /** Тоша inside her shop, for the pointer: she is an object of the room. A save made in the shop holds it, so it is a component that is kept: it is taken away as the save is loaded, and put there anew. */
+    shopKeeper?: Record<string, never>
   }
   interface Registries {
     'shop:shelves': ShelfDef
@@ -126,11 +129,14 @@ export const Config = z.object({
   frontRows: z.number().int().min(1).max(4).default(2).meta({ label: 'front rows', step: 1 }),
   /** Keep this far from other big buildings (cells). */
   clearance: z.number().int().min(0).max(10).default(3).meta({ step: 1 }),
-  keeperScale: z.number().min(0.3).max(3).default(1.2).meta({ label: 'keeper scale', step: 0.05 }),
-  /** Тоша's skinned model (without one she is her voxel rig, of the size above), the pace its walk is made for, seconds between nods. */
+  /** Тоша's model, the pace its walk is made for, seconds between nods. */
   keeperSkin: z.string().default('shop:tosha'),
   keeperPace: z.number().min(0.3).max(8).default(2.4).meta({ label: 'keeper pace', step: 0.1 }),
   keeperNods: z.number().min(0.5).max(20).default(2.6).meta({ label: 'nods every (s)', step: 0.1 }),
+  /** What she does more or less than others with nothing to do: a brisk one, with an apron to dust and shelves to look over. */
+  keeperHabits: z
+    .object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() })
+    .default({ tempo: 1.1, moves: { brush: 2, peer: 1.6, rock: 1.3, yawn: 0.3 } }),
   typeSpeed: z.number().min(0.005).max(0.2).default(0.026).meta({ label: 'type speed (s)', step: 0.002 }),
   voicePitch: z.number().min(80).max(1200).default(520).meta({ label: 'voice pitch', step: 10 }),
   /** Inside, Тоша keeps this far from you (cells), behind and to the side. */
@@ -138,7 +144,12 @@ export const Config = z.object({
   /** Тоша and you don't come closer than this (cells); her half width by the shelves. */
   keeperApart: z.number().min(0.2).max(2).default(0.8).meta({ label: 'keeper apart', step: 0.05 }),
   keeperRadius: z.number().min(0.05).max(0.5).default(0.3).meta({ label: 'keeper radius', step: 0.05 }),
+  /** With nowhere for her to step aside, she is leaned on so long before one squeezes past (s). */
+  keeperPatience: z.number().min(0).max(10).default(0.6).meta({ label: 'keeper patience (s)', step: 0.1 }),
   followSpeed: z.number().min(0.5).max(8).default(2.6).meta({ label: 'follow speed', step: 0.1 }),
+  /** Called from across the shop she comes up at this speed (cells/s), and the close-up waits for her so long at the most (s). */
+  comeSpeed: z.number().min(0.5).max(10).default(4.5).meta({ label: 'comes at (cells/s)', step: 0.1 }),
+  comeWithin: z.number().min(0).max(20).default(4).meta({ label: 'comes within (s)', step: 0.5 }),
   /** How bright the room's lanterns are by day (the rest of their light is the rooms kit's `lanterns`). */
   lanternDay: z.number().min(0).max(4).default(1.1).meta({ label: 'lanterns by day', step: 0.05 }),
   /** After dark, as the lanterns by the wall don't reach across the room: how bright its ambient light is (1 = as the
@@ -159,7 +170,7 @@ export default definePlugin({
   description: 'Лавка Тоши: товары дня, открытки с рецептами, саженцы, семена',
   dependsOn: ['items', 'economy'],
   // after the museum and the sell box: the stall takes the next free plot
-  optionalDependsOn: ['museum', 'decor', 'nature', 'garden', 'daily', 'cutscene', 'scenes', 'rooms', 'minimap', 'onboarding'],
+  optionalDependsOn: ['characters', 'museum', 'decor', 'nature', 'garden', 'daily', 'cutscene', 'scenes', 'rooms', 'minimap', 'onboarding'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -191,6 +202,7 @@ export default definePlugin({
     )
     const showing = api.createRegistry<ShowDef>('shop:display', ShowSchema)
     api.components.define('shopStall', z.object({}))
+    api.components.define('shopKeeper', z.object({}))
     const wallet = () => api.services.get('economy:wallet')
     const inventory = () => api.services.get('items:inventory')
     const items = api.registry('items')
@@ -376,10 +388,17 @@ export default definePlugin({
       hang()
     })
 
-    const look = { skin: cfg.keeperSkin, rigScale: cfg.keeperScale, pace: cfg.keeperPace, nodEvery: cfg.keeperNods }
+    const look = {
+      ref: cfg.keeperSkin,
+      pace: cfg.keeperPace,
+      nodEvery: cfg.keeperNods,
+      habits: cfg.keeperHabits,
+    }
     let talking = false
     const players = api.entities.query('player', 'transform')
 
+    /** Her window is open. */
+    let calls = false
     // inside the shop: goods on the shelves, Tosha behind the counter
     const room = setupShopRoom(api, {
       shop,
@@ -388,7 +407,8 @@ export default definePlugin({
       version,
       look,
       follow: { gap: cfg.followGap, speed: cfg.followSpeed },
-      body: { apart: cfg.keeperApart, radius: cfg.keeperRadius },
+      come: { speed: cfg.comeSpeed, within: cfg.comeWithin },
+      body: { apart: cfg.keeperApart, radius: cfg.keeperRadius, patience: cfg.keeperPatience },
       showing,
       night: { ambient: cfg.nightAmbient, warm: cfg.nightWarm },
       light: { day: cfg.lanternDay },
@@ -405,6 +425,7 @@ export default definePlugin({
         api.ui.open('shop:counter')
       },
       talking: () => talking,
+      called: () => calls,
     })
     api.registry('interactions').register({
       id: 'shop:talk',
@@ -415,8 +436,11 @@ export default definePlugin({
       label: 'Зайти в лавку',
       run: (ctx) => room.enter(ctx.actor),
     })
-    // talking to Tosha is a close-up of the two of you (behind the counter inside)
-    if (api.services.find('cutscene:talk')) api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.keeper() : null))
+    api.events.on('ui:opened', ({ id }) => void (calls = id === 'shop:counter'))
+    api.events.on('ui:closed', ({ id }) => id === 'shop:counter' && (calls = false))
+    // talking to Tosha is a close-up of the two of you, once she has come up
+    if (api.services.find('cutscene:talk'))
+      api.services.find('cutscene:talk')?.conversation('shop:counter', () => (room.inside() ? room.beside() : null), null, undefined, room.reaches)
     api.ui.window({
       id: 'shop:counter',
       title: 'Лавка Тоши',

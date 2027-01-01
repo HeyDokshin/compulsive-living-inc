@@ -9,10 +9,13 @@
  * the `events:choices` hook (plugin `festivals` tells a festival's story this way).
  */
 import { definePlugin, type Entity, type RegistryEntry, ringSearch, signal, z, registerStrings, t } from '@sdk'
+import { MOST_TEMPO, type Habits } from '@shared/idle'
+import { turnBy } from '@shared/stroll'
 import { nextRun, phaseOf, yearOf, type Run, type When } from './calendar'
 import { aboutOf, setupDays } from './days'
 import english from './events.en.json'
 import { GuestTalk } from './guestTalk'
+import { guestTurn } from './standing'
 
 // English under the Russian text: the guests of the fairs and the days of the calendar
 registerStrings('en', english)
@@ -32,13 +35,13 @@ export interface EventDef extends RegistryEntry, When {
 export interface GuestDef extends RegistryEntry {
   name: string
   animal: string
-  head: string
-  /** Other parts of the body that are their own (a tail, flippers): slot of the rig → model. */
-  parts?: Record<string, string>
+  /** The character model they are drawn by (id in `models`). */
+  skin: string
   voice: number
   speed: number
-  colors: Record<string, string>
   lines: Record<string, string[]>
+  /** What they do more or less than others with nothing to do. */
+  habits?: Habits
 }
 
 export type EventPhase = 'prep' | 'on'
@@ -97,6 +100,10 @@ const Config = z.object({
   plazaOffset: z.number().int().min(0).max(30).default(8).meta({ label: 'plaza offset', step: 1 }),
   /** …or as near to it as there is room, at most this far. */
   plazaRange: z.number().int().min(1).max(60).default(24).meta({ label: 'plaza range', step: 1 }),
+  /** The guest looks at a player who is this near (blocks). */
+  notices: z.number().min(0).max(20).default(5).meta({ label: 'guest notices within', step: 0.5 }),
+  /** …and turns to them so fast (radians a second). */
+  turns: z.number().min(0.2).max(20).default(5).meta({ label: 'guest turns (rad/s)', step: 0.1 }),
 })
 
 export default definePlugin({
@@ -133,12 +140,11 @@ export default definePlugin({
         id: z.string(),
         name: z.string(),
         animal: z.string(),
-        head: z.string(),
-        parts: z.record(z.string(), z.string()).optional(),
+        skin: z.string(),
         voice: z.number().default(320),
         speed: z.number().default(0.028),
-        colors: z.record(z.string(), z.string()).default({}),
         lines: z.record(z.string(), z.array(z.string())).default({}),
+        habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
       }),
     )
     api.components.define('guest', z.object({ id: z.string(), event: z.string() }))
@@ -207,15 +213,23 @@ export default definePlugin({
       )
       if (!at) return
       const { x, z } = at
-      api.entities.spawn({
+      const model: NonNullable<Entity['model']> = {
+        shape: 'skinned',
+        ref: g.skin,
+        size: [1, 1, 1],
+        color: '#fff',
+        anchor: 'bottom',
+      }
+      const e = api.entities.spawn({
         name: g.name,
         transform: { x: x + 0.5, y: api.world.surfaceY(x, z), z: z + 0.5, rotY: 0 },
-        model: { shape: 'rig', ref: 'core:chibi', palette: g.colors, parts: { ...g.parts, head: g.head }, size: [1, 1, 1], color: '#fff', anchor: 'bottom' },
+        model,
         biped: { speed: 0 },
-        blobShadow: { radius: 0.34, opacity: 0.3 },
+        blobShadow: { radius: api.render.models.breadth(model)?.side ?? 0.34, opacity: 0.3 },
         blocker: { w: 1, d: 1, h: 2 },
         guest: { id: g.id, event: ev.id },
       })
+      api.services.get('characters:pose').habits(e, g.habits ?? null)
       for (const d of pieces) {
         const e = decor.place(d.piece, d.variant, x + d.dx, z + d.dz, 0)
         if (e) api.entities.set(e, 'eventDecor', { event: ev.id })
@@ -284,18 +298,21 @@ export default definePlugin({
         sync()
       },
     })
-    // the guest looks at whoever comes close
+    // the guest looks at whoever comes close (in a talk with them shown close it is the talk that turns them)
     const guestQuery = api.entities.query('guest', 'transform')
     api.systems.add({
       id: 'guest',
       outdoors: true, // the island waits while you're in a room
       phase: 'frame',
-      run: () => {
-        const pl = api.entities.player()
-        if (!pl) return
+      run: ({ dt }) => {
+        const at = api.entities.player()?.transform
+        if (!at) return
+        const pose = api.services.get('characters:pose')
+        const talk = api.services.find('cutscene:talk')
         for (const g of guestQuery) {
-          if (Math.hypot(pl.transform.x - g.transform.x, pl.transform.z - g.transform.z) < 5)
-            g.transform.rotY = Math.atan2(pl.transform.x - g.transform.x, pl.transform.z - g.transform.z)
+          const near = Math.hypot(at.x - g.transform.x, at.z - g.transform.z) < cfg.notices
+          pose.gaze(g, near ? at : null)
+          if (near) g.transform.rotY = turnBy(g.transform.rotY, guestTurn(g.transform, at, talk?.with(g) ? talk : undefined), cfg.turns * dt)
         }
       },
     })

@@ -196,12 +196,15 @@ export function crouchAt(keys: readonly MoveKey[], at: number): number {
   return valueAt(keys, at, (k) => k?.crouch ?? 0)
 }
 
+/** Nobody is glanced at from further off than this (blocks). */
+export const GLANCE_REACH = 5
+
 /** Mix a quiet idle glance with attention to someone nearby and in front, in shares of the head overlay. */
 export function glanceToward(idle: number, yaw: number, dx: number, dy: number, dz: number): number {
   const distance = Math.hypot(dx, dz)
-  if (distance >= 5 || Math.abs(dy) >= 1.5) return idle
+  if (distance >= GLANCE_REACH || Math.abs(dy) >= 1.5) return idle
   const angle = turned(yaw, Math.atan2(dx, dz))
-  const near = smooth((5 - distance) / 2) * smooth((distance - 0.35) / 0.55) * smooth((1.5 - Math.abs(dy)) / 0.75)
+  const near = smooth((GLANCE_REACH - distance) / 2) * smooth((distance - 0.35) / 0.55) * smooth((1.5 - Math.abs(dy)) / 0.75)
   const ahead = smooth((Math.PI / 2 - Math.abs(angle)) / (Math.PI / 4))
   return idle + (within(angle / (Math.PI / 6), 1) - idle) * near * ahead
 }

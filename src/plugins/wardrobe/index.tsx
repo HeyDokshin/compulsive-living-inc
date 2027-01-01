@@ -1,19 +1,27 @@
 /**
  * The atelier: who you are on the island. A new island starts here, in a studio of its own (a
  * podium before a soft backdrop, `studio.ts`); later the same editor opens wherever you stand (C).
- * The camera comes in close (closer still for hair and face), the character turns on the podium
+ * The camera comes in close (closer still for what is on the head), the character turns on the podium
  * (dragging, the arrows, a stick) and answers every choice with a smile. The window: `editor.tsx`.
  *
  * Choices come from the `wardrobe:options` registry (content/wardrobe/wardrobe.options.json5), so
- * packs can add styles, swatches, faces and looks. The look lives in the player's `model` component
- * (`palette`, `parts`, `face`), so it is saved with the island automatically.
+ * packs can add bodies, colours and things to wear. The look lives in the player's `model` component
+ * (`ref`, `palette`, `clothing`, `wear`, `build`, `face`, `marks`), so it is saved with the island automatically; the outfits kept and the
+ * colours mixed are this plugin's own save (`closet.ts`).
  */
 import { definePlugin, registerStrings, signal, t, z, type CameraShot } from '@sdk'
 import english from './atelier.en.json'
+import { ClosetSchema, mixed } from './closet'
+import { stockHere, type Closet } from './desk'
+import { wear } from './dress'
 import { Editor } from './editor'
 import { OptionSchema, type WardrobeOption } from './options'
+import { mend, outfitOf } from './outfit'
+import type { Part } from './pages'
 import { dressed } from './player'
 import { STUDIO, STUDIO_YAW, setupStudio } from './studio'
+import { setupTrying } from './trying'
+import { halfTurn } from './turn'
 
 registerStrings('en', english)
 
@@ -39,7 +47,7 @@ declare module '@sdk' {
 const Config = z.object({
   /** Blocks of height the close-up shows (the character is about 1.4 tall). */
   shotHeight: z.number().min(1).max(12).default(2.6).meta({ label: 'close-up height (blocks)', step: 0.1 }),
-  /** …and while hair or the face is chosen: so many blocks, around this height over the ground. */
+  /** …and while something of the head is chosen: so many blocks, around this height over the ground. */
   head: z
     .object({ blocks: z.number().min(0.5).max(12).default(1.7).meta({ step: 0.1 }), at: z.number().min(0).max(3).default(1).meta({ step: 0.05 }) })
     .default({ blocks: 1.7, at: 1 }),
@@ -59,6 +67,15 @@ const Config = z.object({
   turnStep: z.number().min(5).max(180).default(45).meta({ label: 'turn step (°)', step: 5 }),
   /** The right stick pushed all the way: degrees a second. */
   stickTurn: z.number().min(10).max(720).default(200).meta({ label: 'stick turn (°/s)', step: 10 }),
+  /** Somebody at random has a thing on in this share of the places for one (0…1). */
+  things: z.number().min(0).max(1).default(0.35).meta({ label: 'things at random', step: 0.05 }),
+  /** …and something of their own in build and face (each of height, head, girth, eyes, brows, a mark on the face) this often. */
+  own: z.number().min(0).max(1).default(0.15).meta({ label: 'own build and face at random', step: 0.05 }),
+  /** The coat of an animal at random is so far from that of a neighbour of the kind at least (0: the same colour, 1: black and white). */
+  coat: z.number().min(0).max(1).default(0.2).meta({ label: 'coat unlike a neighbour’s', step: 0.05 }),
+  /** So many outfits are kept, and so many of the colours mixed last. */
+  outfits: z.number().int().min(1).max(24).default(8).meta({ label: 'outfits kept', step: 1 }),
+  colors: z.number().int().min(0).max(24).default(6).meta({ label: 'mixed colours remembered', step: 1 }),
   dragTurn: z.number().min(0.05).max(2).default(0.5).meta({ label: 'drag turn (°/px)', step: 0.05 }),
   studio: z
     .object({
@@ -67,8 +84,24 @@ const Config = z.object({
       floor: z.string().default('#f6e6d8').meta({ color: true }),
       podium: z.string().default('#fffaf3').meta({ color: true }),
       rim: z.string().default('#e8b68a').meta({ color: true }),
+      /** An outfit tried on in the evening: the colour all is seen in, how much light is left of the day's (0…1), the lanterns. */
+      evening: z.string().default('#8b7fb8').meta({ color: true }),
+      eveningLight: z.number().min(0).max(1).default(0.5).meta({ step: 0.05 }),
+      lantern: z.string().default('#ffb95e').meta({ color: true }),
+      /** Seconds from day to evening. */
+      dusk: z.number().min(0.05).max(5).default(0.6).meta({ step: 0.05 }),
     })
-    .default({ backdropTop: '#f7cfdc', backdropBottom: '#fff4e8', floor: '#f6e6d8', podium: '#fffaf3', rim: '#e8b68a' }),
+    .default({
+      backdropTop: '#f7cfdc',
+      backdropBottom: '#fff4e8',
+      floor: '#f6e6d8',
+      podium: '#fffaf3',
+      rim: '#e8b68a',
+      evening: '#8b7fb8',
+      eveningLight: 0.5,
+      lantern: '#ffb95e',
+      dusk: 0.6,
+    }),
 })
 
 /** As low a screen as the styles of the interface call low (px). */
@@ -76,15 +109,54 @@ const LOW = 540
 
 export default definePlugin({
   id: 'wardrobe',
-  version: '0.2.0',
+  version: '0.3.0',
   description: 'Ателье: детальный редактор персонажа (новый остров — в студии, потом на C)',
   dependsOn: ['player'],
-  optionalDependsOn: ['faces', 'patterns'],
+  optionalDependsOn: ['faces', 'patterns', 'villagers'],
 
   setup(api) {
     const cfg = api.config.define(Config)
     api.createRegistry<WardrobeOption>('wardrobe:options', OptionSchema)
-    const studio = setupStudio(api, cfg.studio)
+    const trying = setupTrying(api, () => studio)
+    const studio = setupStudio(api, cfg.studio, () => trying.evening.value)
+
+    const outfits: Closet['outfits'] = signal([])
+    const colors: Closet['colors'] = signal([])
+    const closet: Closet = {
+      outfits,
+      colors,
+      get max() {
+        return cfg.outfits
+      },
+      mix: (color) => void (colors.value = mixed(colors.value, color, cfg.colors)),
+    }
+    api.save.register({
+      version: 2,
+      schema: ClosetSchema,
+      // (an outfit had the head of its body, no patches and nothing of its own in build and face, and the patterns were of one size)
+      migrations: { 1: (old) => old },
+      save: () => ({ outfits: [...outfits.value], colors: [...colors.value] }),
+      load: (d) => {
+        outfits.value = d.outfits
+        colors.value = d.colors
+      },
+    })
+    /** A hero whose body is no longer there (a mod was switched off) would be a shadow: the first there is, in what of his fits it. */
+    const settleHero = () => {
+      const me = dressed(api)
+      if (!me?.model || api.registry('models').get(me.model.ref ?? '')?.skinned) return
+      const mended = mend(outfitOf(me.model), stockHere(api))
+      if (!mended) return
+      me.model = wear(me.model, mended.outfit)
+      api.render.views.refresh(me)
+    }
+    api.events.on('session:started', () => {
+      if (!api.save.hasData) outfits.value = colors.value = []
+      settleHero()
+    })
+    /** What the dice leave alone, until the game is closed. */
+    const locks = signal<ReadonlySet<Part>>(new Set())
+
     const key = api.input.action('open', ['KeyC'], 'Внешность')
     api.input.on(key, () => !api.ui.modalOpen.value && !api.control.locked && api.ui.open('wardrobe:editor'))
 
@@ -134,7 +206,22 @@ export default definePlugin({
       align: 'right',
       closeOnBackdrop: false,
       closable: () => !creating.value,
-      component: () => <Editor api={api} creating={creating} near={near} turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)} finish={finish} />,
+      component: () => (
+        <Editor
+          api={api}
+          closet={closet}
+          trying={trying}
+          locks={locks}
+          things={cfg.things}
+          own={cfg.own}
+          coat={cfg.coat}
+          creating={creating}
+          near={near}
+          behind={behind}
+          turn={(by) => (turn += (by * cfg.turnStep * Math.PI) / 180)}
+          finish={finish}
+        />
+      ),
     })
 
     // --- the close-up: the camera comes in, the character turns to it ---------------------------------
@@ -145,9 +232,13 @@ export default definePlugin({
     /** How far the character is turned from facing the camera (radians): wanted, and shown. */
     let turn = 0
     let shown = 0
-    /** The camera is at the head (hair and face are being chosen), and how far it has come there (0…1). */
+    /** The camera is at the head (something of it is being chosen), and how far it has come there (0…1). */
     const near = signal(false)
     let close = 0
+    /** The character shows their back: it is being chosen for. */
+    const behind = signal(false)
+    /** Whether they were turned for that. */
+    let away = false
     let yaw = STUDIO_YAW
     api.events.on('ui:opened', ({ id }) => {
       if (id !== 'wardrobe:editor') return
@@ -157,7 +248,7 @@ export default definePlugin({
       yaw = studio.inside ? STUDIO_YAW : cam.viewYaw
       turn = 0
       shown = close = 0
-      near.value = false
+      near.value = behind.value = away = false
       p.transform.rotY = (yaw * Math.PI) / 180
       take = cam.shot(cfg.blend)
       aside = api.control.hold('wardrobe:editor', { hideHud: true }) // the clock and hints step aside
@@ -165,6 +256,7 @@ export default definePlugin({
     api.events.on('ui:closed', ({ id }) => {
       if (id !== 'wardrobe:editor' || !open.value) return
       open.value = false
+      trying.stop()
       take?.end(cfg.blend)
       take = null
       aside = aside?.() ?? null
@@ -190,6 +282,11 @@ export default definePlugin({
         const t = p?.transform
         if (!t) return
         turn -= api.input.look.x * cfg.stickTurn * (Math.PI / 180) * dt
+        if (away !== behind.value) {
+          // (however the player had turned them: the back to the camera, or the face again, by the nearer way)
+          away = behind.value
+          turn = halfTurn(shown, away)
+        }
         shown += (turn - shown) * Math.min(1, dt * 7)
         close += ((near.value ? 1 : 0) - close) * Math.min(1, dt * 5)
         t.rotY = (yaw * Math.PI) / 180 + shown

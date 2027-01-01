@@ -128,7 +128,7 @@ function neighbour() {
   const id = 't:hedgehog'
   g.registry('villagers:personalities').register({ id: 't:calm', name: 'спокойный' } as never, 'test')
   g.registry('villagers:villagers').register(
-    { id, name: 'Ёжик', animal: 'hedgehog', head: 'x', personality: 't:calm', phrase: 'фыр', favourite: { of: 't:apple', label: 'яблоки' } } as never,
+    { id, name: 'Ёжик', animal: 'hedgehog', skin: 'x', personality: 't:calm', phrase: 'фыр', favourite: { of: 't:apple', label: 'яблоки' } } as never,
     'test',
   )
   // two hearts, and their photo had already

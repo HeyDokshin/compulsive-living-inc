@@ -56,6 +56,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 - **Functional (simulation):** Vitest on headless systems. This is the bulk of the effort and stays there.
 - **Save compatibility:** a migration test per version step, plus a played save from the previous release loaded by the current build (`tests/ci/save-compat.e2e.ts`).
 - **Long-run soak:** a simulated year on one island (`tests/ci/year.e2e.ts`) to catch soft-locks, runaway entity counts and seasonal edge cases that a single day never reaches.
+- **Shaders:** every program the game makes compiles, with the whole cast dyed and in everything there is to wear, on Low, Medium and High (`tests/ci/programs.e2e.ts`): the built game does not ask, and what a broken program draws is silently missing.
 - **Packaging:** the file opened from disk with nothing beside it (`tests/ci/file.e2e.ts`); the site edition over HTTP, without a network and with models that cannot be had (`tests/ci/site.e2e.ts`); build size diff commented on each pull request.
 - **Performance as render cost:** per-quality-level budgets of draw calls and triangles (`tests/e2e/quality.e2e.ts`). Deterministic on CI, unlike frame time.
 - **Cross-engine:** Chromium and WebKit on every pull request; Firefox nightly.
@@ -90,7 +91,7 @@ The pyramid is intentionally bottom-heavy: about 260 Vitest files against 17 bro
 
 - All required jobs green; no test skipped or quarantined. An everyday walk (`playwright.config.ts`) that fails on GitHub gets one more try by itself; one that passes only then is named in the run's summary and is looked into. The GitHub-only suites (`playwright.ci.config.ts`) and the unit tests get no second try.
 - No loosened assertion or raised budget without owner sign-off in the pull request.
-- Size growth above 5% is acknowledged in the description (the job warns, it does not block).
+- Size growth above 5% is acknowledged in the description (the job warns, it does not block). A game file over 100 MB does block, there and before publishing (`tools/size_limit.mjs`).
 - Roadmap items touched are ticked in `docs/04-roadmap.md`.
 
 **Exit for a roadmap stage:** the above, plus one owner playthrough of the stage's checklist on the published build in Safari and Chrome on real hardware, and a nightly run green on the commit.

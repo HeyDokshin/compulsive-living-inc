@@ -124,9 +124,9 @@ export function restoreEntities(saved: SavedEntity[], entities: Entities, versio
         const def = defs.get(name)
         if (!def) continue
         const from = written[name]!
-        if (from !== def.version) components[name] = migrateData(`Component "${name}"`, components[name], from, def.version, def.migrations)
+        if (from !== def.version) components[name] = migrateData(`Component "${name}"`, components[name], from, def.version, def.migrations, components)
       }
-      entities.spawn(components as Entity)
+      entities.spawn(components as Entity, {}, { saved: true })
     } catch (e) {
       console.error('[save] an entity could not be restored:', e)
       // (every component named, the first version too: the table of the save it is written into next may say otherwise)

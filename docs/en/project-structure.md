@@ -148,9 +148,16 @@ On GitHub a walk that fails gets one more try; one that passes only then is name
 | `tools/shots-diff.mjs` | how far apart two folders of shots are, in numbers and as a page |
 | `tools/stillClock.mjs` | the clock and the chance of a page being shot: two runs of one build are the same pictures |
 | `tools/png.mjs` | PNG files as pixels and back, and how far apart two pictures are |
+| `tools/photos.mjs` | takes the photos the festivals' guests and the neighbours give (`content/*/drawings/*.webp`), in the built game |
+| `tools/castRows.mjs` | who stands in the `cast-*` rows of `npm run shots` |
+| `tools/castScenes.mjs`, `tools/castStage.mjs` | what characters do in its `act-*` pictures, and how they are put there and stepped from moment to moment |
+| `tools/castPlaces.mjs` | its pictures of characters where they live: talks, workshops, the museum, the shop, the lighthouse, the boat |
+| `tools/shotBodies.mjs` | tells which characters in a picture of `npm run shots` still wait for their files |
+| `tools/shotNames.mjs` | tells which names given to `npm run shots -- --only` it has not got |
 | `tools/islands.mjs` | the islands of many seeds side by side as maps, made without starting the game |
 | `tools/release.mjs` | the release rule: checks that a pull request has a file in `changes/`, and builds the version from those files on `main` |
 | `tools/size.mjs` | compares build sizes |
+| `tools/size_limit.mjs` | stops a build larger than 100 MB, in a pull request and before publishing |
 | `tools/e2e-shares.mjs` | shares the browser tests out among GitHub's runners by how long each takes |
 | `tools/untranslated.mjs` | lists Russian text that has no English; `--write` records that there is less of it |
 | `tools/modelBlocks.ts` | the two editions of the build: the 3D models at the end of the one-file game's page, or as files beside the page of the site |

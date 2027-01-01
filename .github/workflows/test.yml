@@ -288,6 +288,9 @@ jobs:
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- size-report -->")) | .id' | head -1)
           if [ -n "$id" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@size.md >/dev/null
           else gh pr comment "$PR" --body-file size.md; fi
+      # last: a build that is too large still shows by what it grew
+      - name: Limit
+        run: node tools/size_limit.mjs dist/index.html
 
   visuals:
     name: Visual captures (Medium)

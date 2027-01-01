@@ -46,7 +46,7 @@ const LONGEST = 0.165
 const quantile = (list: number[], share: number): number => list.sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))]!
 
 /** What of the skin is held by `bone`, in its axes (blocks). */
-function skinOf(meshes: readonly SkinnedMesh[], bone: Object3D, scale: number): Vector3[] {
+export function skinOf(meshes: readonly SkinnedMesh[], bone: Object3D, scale: number): Vector3[] {
   const out: Vector3[] = []
   const to = new Matrix4()
   for (const mesh of meshes) {

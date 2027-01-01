@@ -1,5 +1,6 @@
 /** The villagers' content registries: who they are, what they wear, say, ask and ask for. */
-import { z, type PluginApi, type RegistryEntry } from '@sdk'
+import { WEAR, z, type PluginApi, type RegistryEntry, type WearSlot } from '@sdk'
+import { MOST_TEMPO } from '@shared/idle'
 import { checkAnswers, FITS, type LineDef } from './talk'
 import type { ActivityDef, MoodDef, OutfitDef, PersonalityDef, QuestionDef, RequestDef, VillagerDef } from './types'
 
@@ -17,6 +18,7 @@ export function defineRegistries(api: PluginApi) {
       schedule: z.array(z.tuple([z.number(), z.number(), z.string()])).default([]),
       moods: z.record(z.string(), z.number().min(0)).default({}),
       wardrobe: z.array(z.string()).default([]),
+      habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
     }),
   )
   const outfits = api.createRegistry<OutfitDef>(
@@ -24,7 +26,7 @@ export function defineRegistries(api: PluginApi) {
     z.looseObject({
       id: z.string(),
       name: z.string(),
-      parts: z.record(z.string(), z.string()).default({}),
+      wrap: z.string().optional(),
       colors: z.record(z.string(), z.string()).default({}),
       prop: z.string().optional(),
     }),
@@ -36,11 +38,11 @@ export function defineRegistries(api: PluginApi) {
       name: z.string(),
       she: z.boolean().default(false),
       animal: z.string(),
-      head: z.string(),
       scale: z.number().min(0.75).max(1.25).default(1),
-      outfit: z.string().optional(),
-      anatomy: z.record(z.string(), z.string()).optional(),
-      skin: z.string().optional(),
+      skin: z.string(),
+      scarf: z.string().optional(),
+      wear: z.partialRecord(z.enum(Object.keys(WEAR) as [WearSlot, ...WearSlot[]]), z.string()).optional(),
+      face: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
       skins: z.record(z.string(), z.string()).optional(),
       bio: z.string().optional(),
       prop: z.string().optional(),

@@ -9,7 +9,7 @@ import { hash01, pickDaily } from '@sdk'
 export interface DayLook {
   day: number
   mood: string
-  /** The outfit of the day (none: their own). */
+  /** The outfit of the day (none: as they always are). */
   outfit?: string
 }
 
@@ -27,12 +27,12 @@ export function weighted(weights: Readonly<Record<string, number>>, seed: number
 
 /** What the day brings: a mood by character, and now and then (`changeChance`) other clothes from their wardrobe. */
 export function dayLook(
-  v: { id: string; outfit?: string },
+  v: { id: string },
   opts: { moods: Readonly<Record<string, number>>; wardrobe: readonly string[]; changeChance: number; seed: number; day: number },
 ): DayLook {
   const { seed, day } = opts
   const look: DayLook = { day, mood: weighted(opts.moods, seed, day, `${v.id}:mood`) ?? 'villagers:calm' }
-  const others = opts.wardrobe.filter((o) => o !== v.outfit)
-  if (others.length && hash01(seed, day, `${v.id}:change`, 0) < opts.changeChance) look.outfit = pickDaily(others, 1, seed, day, `${v.id}:outfit`)[0]!
+  if (opts.wardrobe.length && hash01(seed, day, `${v.id}:change`, 0) < opts.changeChance)
+    look.outfit = pickDaily(opts.wardrobe, 1, seed, day, `${v.id}:outfit`)[0]!
   return look
 }

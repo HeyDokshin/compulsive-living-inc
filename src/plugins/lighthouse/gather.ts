@@ -91,10 +91,7 @@ export function setupGathering(api: PluginApi, d: Deps) {
     const guests = new Map(spots.map((c, i) => [ids[i]!, c]))
     return { door, hub, efim, hosts: { kapa, mira }, guests, berth, way }
   }
-  /**
-   * The neighbours, those with the best places first: who has something of Efim's to give back, then friends; and of the
-   * rest those made in one piece, who cost the picture less than those put together of parts.
-   */
+  /** The neighbours, those with the best places first: who has something of Efim's to give back, then friends. */
   const seated = (): string[] => {
     const b = bond()
     if (!b) return []
@@ -105,9 +102,7 @@ export function setupGathering(api: PluginApi, d: Deps) {
         .filter((g) => g.first)
         .map((g) => g.villager),
     )
-    const rank = (id: string) => {
-      return firsts.has(id) ? -100 : -(b.get(id)?.hearts ?? 0) - (b.def(id)?.skin ? 10 : 0)
-    }
+    const rank = (id: string) => (firsts.has(id) ? -100 : -(b.get(id)?.hearts ?? 0))
     return b.ids().sort((x, y) => rank(x) - rank(y) || (x < y ? -1 : 1))
   }
 

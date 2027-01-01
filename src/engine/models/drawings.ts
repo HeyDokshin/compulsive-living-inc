@@ -1,6 +1,7 @@
 /**
  * Pictures on made things (a panel's `face`): what a sign is for, the number on a letterbox, a clock's dial. Each is a few
  * strokes in data (`content/<pack>/drawings.json5`), drawn once into one picture that all of them share (FaceAtlas.ts).
+ * A photo is a file instead (`content/<pack>/drawings/<name>.webp`), with whatever ink there is over it.
  * Pure: what they are written as, and where each lies in the shared one.
  * Tested in tests/engine/models/drawings.test.ts.
  */
@@ -33,7 +34,9 @@ export const DrawingSchema = z.looseObject({
   id: z.string(),
   /** Width and height (pixels): as its panel's, about 12 to a voxel. */
   size: z.tuple([z.number().int().min(4).max(512), z.number().int().min(4).max(512)]),
-  ink: z.array(Ink),
+  /** Its file, if it has one (set by the loader): it fills the whole of `size`. */
+  url: z.string().optional(),
+  ink: z.array(Ink).default([]),
 })
 export type DrawingDef = z.infer<typeof DrawingSchema>
 
@@ -41,7 +44,7 @@ export type DrawingDef = z.infer<typeof DrawingSchema>
 const GAP = 4
 const WIDE = 1024
 const START = 512
-const MOST = 2048
+const MOST = 4096
 
 /** Where pictures lie in the shared one: in rows, each as high as its highest. It grows, what lies in it stays. */
 export class Shelves {

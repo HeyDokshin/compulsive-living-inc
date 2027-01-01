@@ -1,6 +1,7 @@
 /** What is under a screen point: a block, the drawn ground, a thing or a person (corrected for the world's curve). */
 import { Box3, Vector3 } from 'three'
 import type { EngineConfig } from '../engineConfig'
+import type { Entities } from '../ecs/Entities'
 import type { Entity } from '../types'
 import { castLand } from '../world/land/cast'
 import { castCurved, CellsPassed, cellUnderSurface, nearestPick, pickCurved, rolledBy, type Vec3, type VoxelHit } from '../world/pick'
@@ -9,6 +10,7 @@ import type { VoxelWorld } from '../world/VoxelWorld'
 import type { BlockAtlas } from './BlockAtlas'
 import type { EntityRenderer } from './EntityRenderer'
 import type { IsoCamera } from './IsoCamera'
+import type { Ball } from './viewBounds'
 
 /** How far a pick ray reaches (blocks). */
 const PICK_REACH = 1200
@@ -26,7 +28,7 @@ export interface PickScene {
   cfg: EngineConfig
   atlas: BlockAtlas
   entities: EntityRenderer
-  /** What may be pointed at (`pickThing`). */
+  /** What may be pointed at (`pickThing`): `pointable`. */
   things: Iterable<Entity>
   curveCenter: Vector3
   /** How fast the world rolls away in the picture now (`uCurve`). */
@@ -35,6 +37,9 @@ export interface PickScene {
   round: () => boolean
   groundLift: (x: number, z: number) => number
 }
+
+/** What is drawn, by itself or as an object of a room. */
+export const pointable = (entities: Entities): Iterable<Entity> => entities.world.with('transform').where((e) => !!e.model || !!e.placed)
 
 export class ScenePicker {
   private pickOrigin = new Vector3()
@@ -89,29 +94,32 @@ export class ScenePicker {
   }
 
   private readonly viewBox = new Box3()
-  /** How much room a thing takes: people a body's, what is in the way of walkers its footprint. */
+  /** How much room a thing takes: people a body's, what is in the way of walkers its footprint, moving parts that are in nobody's way (an insect) the ball round them. */
   private readonly thingBox = (e: Entity, out: Box3D): boolean => {
     const t = e.transform!
     if (!this.o.entities.visibleAt(t.x, t.z)) return false
-    const view = e.view
-    const person = !!view && (!!view.userData.skinned || !!view.userData.rig)
-    if (!person && !e.blocker) return false
+    const data = e.view?.userData as { skinned?: object; rig?: string; ball?: Ball | null } | undefined
+    const skinned = !!data?.skinned || !!e.placed
+    const b = e.blocker
+    const parts = data?.rig && !b ? data.ball : null
+    if (!skinned && !b && !parts) return false
     const body = this.o.cfg.render.pickBody
-    const w = person ? body.radius : (e.blocker?.round ?? (e.blocker?.w ?? 1) / 2)
-    const d = person ? body.radius : (e.blocker?.round ?? (e.blocker?.d ?? 1) / 2)
+    const round = skinned ? body.radius : parts ? Math.hypot(parts.x, parts.z) + parts.r : b?.round
+    const w = round ?? (b?.w ?? 1) / 2
+    const d = round ?? (b?.d ?? 1) / 2
     out.x0 = t.x - w
     out.x1 = t.x + w
     out.z0 = t.z - d
     out.z1 = t.z + d
     out.y0 = t.y
-    out.y1 = t.y + (person ? body.height : (e.blocker?.h ?? 3))
+    out.y1 = t.y + (skinned ? body.height : parts ? parts.y + parts.r : (b?.h ?? 3))
     return true
   }
 
   /** A mailbox is thinner and lower than its cell: no further than its model goes (what is drawn in batches has none here). */
   private readonly fitThing = (e: Entity, box: Box3D): void => {
     const view = e.view
-    if (!view || view.userData.skinned || view.userData.rig) return
+    if (!view || view.userData.skinned) return
     const v = this.viewBox.setFromObject(view)
     if (v.isEmpty()) return
     box.x0 = Math.max(box.x0, v.min.x)

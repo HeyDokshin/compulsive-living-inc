@@ -139,7 +139,21 @@ export default definePlugin({
   description: 'Музей: залы рыб, насекомых и окаменелостей, пожертвования, оценка окаменелостей',
   dependsOn: ['items', 'collection', 'rooms'],
   // load after the plugins that put things on a new island, so the museum can clear its plot
-  optionalDependsOn: ['nature', 'garden', 'terrain', 'daily', 'cutscene', 'economy', 'minimap', 'stories', 'festivals', 'events', 'expeditions'],
+  optionalDependsOn: [
+    'nature',
+    'garden',
+    'terrain',
+    'daily',
+    'cutscene',
+    'economy',
+    'minimap',
+    'stories',
+    'festivals',
+    'events',
+    'expeditions',
+    'visitors',
+    'characters',
+  ],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -487,8 +501,6 @@ export default definePlugin({
     api.createRegistry<DialogueDef>('museum:dialogue', z.looseObject({ id: z.string(), lines: z.array(z.string()).min(1) }))
     let met = false
     api.save.register<{ met: boolean }>({ version: 1, save: () => ({ met }), load: (d) => void (met = d.met) }, 'curator')
-    // talking to Mira is a close-up of the two of you
-    api.services.find('cutscene:talk')?.conversation('museum:desk', () => hall.curator())
     const enterHall = (actor: Entity, hallId: string) => {
       const at = hall.entrance(hallId)
       if (!at) return
@@ -497,6 +509,7 @@ export default definePlugin({
     }
     deskWindow({
       api,
+      curator: hall.curator,
       met: () => met,
       meet: () => void (met = true),
       donated: (id) => donated.has(id),
@@ -523,8 +536,6 @@ export default definePlugin({
       researchVersion: () => researchVersion.value,
       enterHall,
       unknownFossil: cfg.unknownFossil,
-      setTalking: hall.setTalking,
-      face: () => api.ui.portrait({ shape: 'rig', ref: hall.curatorModel(), size: [1, 1, 1], color: '#fff', anchor: 'bottom' }),
       typeSpeed: cfg.typeSpeed,
       voicePitch: cfg.voicePitch,
     })

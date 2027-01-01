@@ -1,8 +1,9 @@
 /**
  * Saved data moves up a version at a time: `migrations[n]` turns data of version n into data of version n + 1.
- * The same rule for a plugin's own save and for a component of an entity. Pure.
+ * The same rule for a plugin's own save and for a component of an entity, whose step is given all of the entity's
+ * components too (`beside`). Pure.
  */
-export type Migrations = Record<number, (data: unknown) => unknown>
+export type Migrations = Record<number, (data: unknown, beside?: Readonly<Record<string, unknown>>) => unknown>
 
 /** Every version below `version` must have its step: said when the saver or the component is declared, not when an old save turns up. */
 export function checkMigrations(what: string, version: number, migrations: Migrations | undefined): void {
@@ -16,13 +17,20 @@ export function checkMigrations(what: string, version: number, migrations: Migra
 }
 
 /** Data written as version `from`, brought up to `version`. Throws when it is newer than the code that reads it. */
-export function migrateData(what: string, data: unknown, from: number, version: number, migrations: Migrations | undefined): unknown {
+export function migrateData(
+  what: string,
+  data: unknown,
+  from: number,
+  version: number,
+  migrations: Migrations | undefined,
+  beside?: Readonly<Record<string, unknown>>,
+): unknown {
   if (from > version) throw new Error(`${what} was saved by a newer version (${from}) than this one reads (${version})`)
   let d = data
   for (let v = from; v < version; v++) {
     const step = migrations?.[v]
     if (!step) throw new Error(`${what}: no migration from version ${v}`)
-    d = step(d)
+    d = step(d, beside)
   }
   return d
 }

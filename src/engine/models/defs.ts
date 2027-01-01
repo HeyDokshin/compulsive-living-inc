@@ -7,6 +7,28 @@ import { InsectSchema } from './insect'
 import { MadeSchema } from './made'
 import { PlantSchema } from './plantMesh'
 
+/** The channels a skinned character can be dyed by, in the order pictures are named by them. */
+export const DYE_CHANNELS = ['h', 's', 'S', 'd', 't', 'u', 'a', 'p', 'o', 'b'] as const
+/**
+ * What one wears over a skinned body, by slot: a scarf, a hat, glasses, a thing round the neck, a bag, earrings or a flower
+ * by the ears, a cape on the back. `key`: the letter of a palette that colours it (never a dye channel); the trim of a thing
+ * is of digits, which no palette has (a scarf's stripes are `c`, no letter of a slot or a dye either). `tilt`: the degrees it
+ * tilts at most where its fit does not say: what sits on a head sits still.
+ */
+export const WEAR = {
+  wrap: { key: 'k', tilt: 7 },
+  hat: { key: 'H', tilt: 0 },
+  glasses: { key: 'G', tilt: 0 },
+  neck: { key: 'N', tilt: 0 },
+  bag: { key: 'B', tilt: 2 },
+  ears: { key: 'E', tilt: 0 },
+  back: { key: 'C', tilt: 3 },
+} as const
+export type WearSlot = keyof typeof WEAR
+/** Where a patch can be sewn on a skinned body, by the name its cloth has in an entity's `clothing` (`render/patchBake.ts`). */
+export const PATCHES = ['chestPatch', 'backPatch'] as const
+export type Patch = (typeof PATCHES)[number]
+
 const Vec3 = z.tuple([z.number(), z.number(), z.number()])
 
 const SdfBaseFields = {
@@ -54,6 +76,8 @@ const RoundSchema = z.object({
 export const ModelDefSchema = z.looseObject({
   id: z.string(),
   tags: z.array(z.string()).optional(),
+  /** A hat that is over the whole top of the head: what its wearer has there goes under it (`soft.tuck`). */
+  covers: z.boolean().optional(),
   url: z.string().optional(),
   layers: z.array(z.array(z.string())).optional(),
   palette: z.record(z.string(), z.string()).default({}),
@@ -115,7 +139,7 @@ export const ModelDefSchema = z.looseObject({
   pictures: z.object({ fine: z.string(), small: z.string() }).optional(),
   /** Pieces that turn apart from the rest (`api.render.views.turn`), by name: a door's leaf, a lid (see cutPieces.ts). Drawn whole till one turns. */
   cut: z.record(z.string(), CutSchema).optional(),
-  /** Plush SDF primitives (replaces voxel smoothing when round characters/models are enabled). */
+  /** Plush SDF primitives (drawn instead of `layers` where shapes are round). */
   sdf: SdfDefSchema.optional(),
   /** A little plant of thin petals, leaves and stalks (see plantMesh.ts), swaying in the wind. It needs no `layers`; with them it is drawn of voxels where things are blocky. */
   plant: PlantSchema.optional(),
@@ -177,24 +201,8 @@ export const ModelDefSchema = z.looseObject({
     ])
     .optional(),
   /**
-   * Fur or hair on round rigs: how much grows on each palette character (0…1), how long and how
-   * dense. Far away it fades out; close up it is drawn strand by strand (shells).
-   */
-  fur: z
-    .object({
-      keys: z.record(z.string(), z.number().min(0).max(1)),
-      /** Strand length in voxels. */
-      length: z.number().min(0.05).max(6).default(0.9),
-      /** Strands per voxel. */
-      density: z.number().min(0.5).max(16).default(5),
-      /** How much the tips hang down (hair more, short fur less). */
-      droop: z.number().min(0).max(3).default(0.4),
-      thickness: z.number().min(0.05).max(0.6).default(0.42),
-    })
-    .optional(),
-  /**
-   * Fabric on round rigs: palette character → procedural material (the `materials` registry) whose
-   * weave shows on it close up, over the painted color (recolored clothes keep their color). At most
+   * Fabric: palette character → procedural material (the `materials` registry) whose
+   * weave shows on it close up, over the painted color (recolored things keep their color). At most
    * three materials per model.
    */
   fabric: z
@@ -234,25 +242,33 @@ export const ModelDefSchema = z.looseObject({
   /**
    * A skinned character from a glTF file (`url`; `content/<pack>/models/<name>.glb` is registered
    * by itself): drawn `height` world units tall, its animations named by role (`idle`, `walk`, `run`…
-   * → the clip's name in the file). Shown instead of a rig where an entity's model has `skin`.
+   * → the clip's name in the file). Shown by an entity's model with `shape: 'skinned'`.
    */
   skinned: z
     .object({
       height: z.number().positive().default(1.4),
       /** The room it takes as it stands (half, blocks): to its sides with its arms, and before and behind it. */
       wide: z.object({ side: z.number().positive(), front: z.number().positive() }).default({ side: 0.3, front: 0.3 }),
-      /** Modular part in bind-pose model coordinates, following a named bone. */
+      /**
+       * Where what it wears sits, a fit per slot, in bind-pose model coordinates, following a named bone: the middle of the
+       * thing, units of the file a voxel of it takes, degrees it is turned. No fit: nothing is worn there (a model whose own hat or
+       * glasses are in the file has none for them). How things are drawn to one measure: content/worn/models.json5.
+       */
       attachment: z
-        .object({
-          slot: z.string().min(1),
-          bone: z.string().min(1),
-          at: Vec3,
-          scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
-          /** The model wears one of its own there already: it is not put on for a day's look. */
-          own: z.boolean().default(false),
-          /** Degrees it tilts at most as the body moves under it. */
-          tilt: z.number().min(0).max(45).default(7),
-        })
+        .array(
+          z.object({
+            slot: z.enum(Object.keys(WEAR) as [WearSlot, ...WearSlot[]]),
+            bone: z.string().min(1),
+            at: Vec3,
+            scale: z.tuple([z.number().positive(), z.number().positive(), z.number().positive()]),
+            turn: Vec3.default([0, 0, 0]),
+            /** The model wears one of its own there already: it is not put on for a day's look. */
+            own: z.boolean().default(false),
+            /** Degrees it tilts at most as the body moves under it (`WEAR` says how much by itself). */
+            tilt: z.number().min(0).max(45).optional(),
+          }),
+        )
+        .refine((fits) => new Set(fits.map((f) => f.slot)).size === fits.length, 'one fit for a slot')
         .optional(),
       /**
        * What trails behind the body (ears, a tail, a bag, a hem) in the file's bind pose: it bends about
@@ -275,12 +291,22 @@ export const ModelDefSchema = z.looseObject({
             freq: z.number().min(0.2).max(10).default(2.5),
             damp: z.number().min(0.05).max(2).default(0.35),
             most: z.number().min(0).max(60).default(20),
+            /** A tail that wags when its owner is glad: degrees to each side, times a second; `up`: up and down, a heavy one. */
+            wag: z.object({ deg: z.number().min(0).max(60), freq: z.number().min(0.1).max(8), up: z.boolean().optional() }).optional(),
+            /** An ear that twitches: degrees back, once in so many seconds on average. Both within `most`. */
+            twitch: z.object({ deg: z.number().min(0).max(60), every: z.number().min(1).max(600) }).optional(),
+            /** Does the sun shine through it? Left out: through a pair on the head (`mirror`), which is ears; not through horns, hair or a pompom. */
+            thin: z.boolean().optional(),
+            /** So many times its size under a hat that `covers`: a bun of hair, an ear too high for any hat. Left out: it stands as it is. */
+            tuck: z.number().min(0.01).max(1).optional(),
           }),
         )
         .optional(),
       /**
        * What it is made of: colours of its picture (between heights `from` and `to`, the file's units) and the material
-       * they are — how it answers the light, and the grain it has close up.
+       * they are — how it answers the light, and the grain it has close up. `within`: no farther than this to either side
+       * of the middle (a backpack's leather is not on the paws, though their colours are close). `front`: only in front of
+       * this z (a badge's gold is not on the back of the sweater).
        */
       surfaces: z
         .array(
@@ -289,13 +315,28 @@ export const ModelDefSchema = z.looseObject({
             is: z.enum(['skin', 'fur', 'hair', 'wool', 'cloth', 'leather', 'metal', 'gloss']),
             from: z.number().optional(),
             to: z.number().optional(),
+            within: z.number().positive().optional(),
+            front: z.number().optional(),
+            /**
+             * What of an entity's `palette` and `clothing` dyes it (`skinDye.ts`): `h` hair, `s` skin or most of the fur, `S` its
+             * light part, `d` dark marks, `t` shirt, `u` outer clothes, `a` hat and bag, `p` trousers, `o` shoes, `b` brows of the picture (as the hair, if nobody dyes them). None: always as in the file.
+             */
+            dye: z.enum(DYE_CHANNELS).optional(),
           }),
         )
         .optional(),
       /**
+       * Where a patch lies on its clothes, before or behind, in the file's bind pose: the middle (x to its own left, y) and
+       * half its width. None: there is no patch there (a bare chest, fur).
+       */
+      patches: z.partialRecord(z.enum(PATCHES), z.tuple([z.number(), z.number(), z.number().positive()])).optional(),
+      /** How slim and how stout an entity's own `build` may make it, where hands or a bag would go into it sooner than into others (`render.characters.build`). */
+      girth: z.object({ least: z.number().nonnegative().default(0), most: z.number().positive() }).optional(),
+      /**
        * Its eyes on the front of the head, in the file's bind pose (x to its own left): they blink, look about and
        * change with the mood. `drawn`: the game draws the eyes too, the picture has bare skin there; without it only
        * the lids and the light over the picture's. `front`: the face lies in front of this z.
+       * A drawn eye is a dark bead of `color`, or, with an `iris`, that round a `pupil` (its share of the eye).
        */
       eyes: z
         .object({
@@ -305,9 +346,36 @@ export const ModelDefSchema = z.looseObject({
           size: z.tuple([z.number().positive(), z.number().positive()]),
           front: z.number().default(0.1),
           color: z.string().default('#2b1d17'),
-          /** Colour of the lids: the skin or fur around. */
-          lid: z.string(),
+          iris: z.string().optional(),
+          pupil: z.number().min(0.1).max(0.95).default(0.6),
+          /** Colour of the lids; without it they are of what the picture has under the drawn eyes, spots and borders too. */
+          lid: z.string().optional(),
+          /** So many lashes at the outer end of each eye (they go down with the lid; the picture has none there). */
+          lashes: z.number().int().min(0).max(4).default(0),
+          /**
+           * The brows: how far their middle is over that of the eye, half the height of what moves with them; with a
+           * `color` the game draws them (for a picture without any): so many times as `thick` and as round (`arch`) as
+           * others, their inner ends down by `tilt` (−1…1, up: less than 0). For one with brows of its own (`model.face`)
+           * those of a picture are covered with what is round them there (`under`, dyed with it; only flat ones: a brow modelled
+           * on the face would be a bump); who has neither has no others, unless `own` says so (there is nothing in the picture).
+           */
+          brow: z
+            .object({
+              over: z.number().default(0.095),
+              high: z.number().positive().default(0.052),
+              color: z.string().optional(),
+              under: z.string().optional(),
+              own: z.boolean().optional(),
+              thick: z.number().positive().default(1),
+              arch: z.number().min(0).default(1),
+              tilt: z.number().min(-2).max(2).default(0),
+            })
+            .prefault({}),
           drawn: z.boolean().default(false),
+          /** The cheek on its own left, for `marks`: only where it is not where eyes and mouth have it on others (`marks.ts`). */
+          cheek: z.tuple([z.number(), z.number()]).optional(),
+          /** Whether a mark of the colour `skin` takes the blush out of its picture (`core:pale`); otherwise there is none, or a patch would be seen, and such marks are not drawn. If it does not say: on skin, not in fur. */
+          pale: z.boolean().optional(),
           /** How bright the light in them is (0: the picture has its own). */
           spark: z.number().min(0).max(1).default(1),
         })
@@ -326,8 +394,33 @@ export const ModelDefSchema = z.looseObject({
           lip: z.string().optional(),
           /** How much a drawn line goes up in the middle too, as a muzzle's does (0…1). */
           cat: z.number().min(0).max(1).default(0),
+          /**
+           * For a mouth that is in the shape of the head and not a line on it (a beak, a frog's), in place of `drawn`: half
+           * its width, and how far its ends go up and down with the mood. As it is in the file it is calm, and calm it
+           * smiles a little: the way up is short, so it goes `glad` times further. Less for a high hard beak: its back
+           * stays where it is, and the corners would stand up beside it like horns.
+           */
+          bends: z.object({ wide: z.number().positive(), by: z.number().positive(), glad: z.number().positive().default(3) }).optional(),
+          /** Upper teeth the file has there: half their width, and the height they reach down to. An open mouth is behind them. */
+          teeth: z.object({ wide: z.number().positive(), to: z.number() }).optional(),
         })
         .optional(),
+      /**
+       * Where its head comes off, for the body of another to have it (`neckCut.ts`): the edge of the collar in the bind pose.
+       * `ring` goes evenly round the upright line x = 0, z = `z`, from the front over the character's own left: how far from
+       * that line the edge is, how high, and by how many degrees the gap between collar and head goes up from there outwards
+       * (tools/models/neck_ring.mjs finds them). `lining`: so far over that edge the collar still goes on, inwards under the
+       * jaw (the file's units); the head begins over it.
+       */
+      neck: z
+        .object({
+          z: z.number(),
+          ring: z.array(z.tuple([z.number().positive(), z.number(), z.number().min(-85).max(85)])).min(8),
+          lining: z.number().nonnegative().max(0.1).default(0),
+        })
+        .optional(),
+      /** Whose heads this body takes: only those between which no seam is seen (measured: tests/engine/models/neck-cut.test.ts). */
+      heads: z.array(z.string()).default([]),
       clips: z.record(z.string(), z.string()).default({}),
       /** Gait (`biped.speed`: 1 = walking pace) the walk clip matches; faster or slower walking plays it faster or slower. */
       walkPace: z.number().positive().default(1),
@@ -335,12 +428,23 @@ export const ModelDefSchema = z.looseObject({
       runPace: z.number().positive().default(1.8),
       /** How far the legs swing in the walk and the run, against the file's (1): longer steps for a brisk game. */
       stride: z.number().min(0.5).max(3).default(1),
+      /**
+       * A gait of its own over the walk, in time with its steps: degrees it leans to the foot it stands on; how far its
+       * hips go over that foot, and up and down with every step (shares of how high they are).
+       */
+      gait: z
+        .object({
+          roll: z.number().min(0).max(20).default(0),
+          shift: z.number().min(0).max(0.15).default(0),
+          bounce: z.number().min(0).max(0.1).default(0),
+        })
+        .optional(),
       /** A lighter file of the same character (fewer triangles, smaller textures) for low graphics (`render.characters.light`). */
       light: z.string().optional(),
       /**
        * Another skinned model on the same skeleton (bones named and turned alike, proportions its own)
        * whose clips — and their roles, but for those named in `clips` (a walk of one's own) — this one
-       * plays; its own file has none.
+       * plays; its own file has none. It has the other's `moves` too: those it names itself take the place of theirs.
        */
       clipsFrom: z.string().optional(),
       /** One more file of clips on this skeleton: walks, looped and starting on the same foot as `walk`. */
@@ -363,6 +467,19 @@ export const ModelDefSchema = z.looseObject({
             seconds: z.number().positive(),
             /** The moment it takes effect, 0…1 (the axe lands): what it does waits for this. */
             hit: z.number().min(0).max(1).default(0),
+            /** Made with something in the hands (an axe, a rod, oars) or for it: they stay where the thing needs them, and are not kept off the body (`trunkroom.ts`). */
+            tool: z.boolean().default(false),
+            /** Another way to make one of these moves, for whoever names it in `clips` (`clap: 'clapOut'`); nobody else has it. */
+            variant: z.boolean().default(false),
+            /** On the move only the upper body makes it, the legs walk on (without it they come to a stand for it). Standing: no difference. */
+            upper: z.boolean().default(false),
+            /**
+             * No hand goes into a head, however wide: at such a moment the arm is turned on until it is out (`headroom.ts`). A hand
+             * that goes to and fro beside the head (a wave) does so further out all the while, or on a wide one it would stand still.
+             */
+            whole: z.boolean().default(false),
+            /** The hands do something together before the face (are breathed on) or on the chest: off a wide one both go straight forward, not each to its own side. */
+            pair: z.boolean().default(false),
             keys: z.array(
               z.object({
                 at: z.number().min(0).max(1),
@@ -392,28 +509,10 @@ export const ModelDefSchema = z.looseObject({
       width: z.number().int().min(1).max(8).default(2),
     })
     .optional(),
-  /**
-   * A drawn face on round rigs (expressions, blinking, talking — the `faces` plugin): where it sits on the
-   * front of this model, which painted voxels it replaces, and its look.
-   */
-  face: z
-    .looseObject({
-      /** Middle of the face on the front, voxel units from the model's min corner (x, y). */
-      center: z.tuple([z.number(), z.number()]),
-      /** Width and height of the face area (voxels). */
-      size: z.tuple([z.number(), z.number()]).default([7, 5]),
-      /** Front surface z (voxels from the min corner); the face lies on surfaces in front of it. */
-      front: z.number(),
-      /** Painted features the drawn face takes over: palette character → character whose color it gets. */
-      erase: z.record(z.string(), z.string()).default({}),
-      /** Look of the face (eyes, brows, mouth…) — read by the faces plugin. */
-      style: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
-    })
-    .optional(),
 })
 export type ModelDef = z.infer<typeof ModelDefSchema>
 
-/** A character or object made of several voxel models that can be animated part by part. */
+/** An object made of several voxel models that can be animated part by part (an insect, a tree, a tool). */
 export const RigDefSchema = z.looseObject({
   id: z.string(),
   tags: z.array(z.string()).optional(),
@@ -421,13 +520,13 @@ export const RigDefSchema = z.looseObject({
     .number()
     .positive()
     .default(1 / 12),
-  /** Draw the parts as smooth, rounded shapes instead of blocks (characters, trees); see smoothMesh. */
+  /** Draw the parts as smooth, rounded shapes instead of blocks (trees); see smoothMesh. */
   round: RoundSchema.optional(),
   parts: z.array(
     z.object({
-      /** Animations find parts by name (legL, legR, armL, armR, body, head, hat, outer, shoes…). */
+      /** Animations find parts by name (`wingL`, `canopy`, `work`). */
       name: z.string(),
-      /** Default model for this slot (omit for optional empty slots like hat, glasses, outer, tail). */
+      /** Default model for this slot (omit for one that is empty till an entity's `parts` name a model). */
       model: z.string().optional(),
       /** Rotation point inside the model, voxel units from its min corner. */
       pivot: Vec3,

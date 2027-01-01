@@ -8,6 +8,7 @@
  * Entities tagged `visitor` are not kept: they are cleared away when an island is loaded.
  */
 import { definePlugin, registerStrings, ringSearch, z, type Cell, type Entity } from '@sdk'
+import { MOST_TEMPO } from '@shared/idle'
 import { coast, stroll, turnBy } from '@shared/stroll'
 
 registerStrings('en', { Мира: 'Mira' })
@@ -21,9 +22,14 @@ export interface Visitors {
   come(id: string): Promise<Entity | null>
   /** Walk to a cell (or within `near` of it) with the player following; true when the way is found. */
   lead(id: string, to: Cell, near?: number): boolean
+  /** How one looks, whether about or not (for a portrait). */
+  look(id: string): Entity['model']
   /** Got where they were going (or aren't going anywhere). */
   there(id: string): boolean
-  /** Wanted where they are: told to stay, on their way somewhere, or a scene is playing. */
+  /**
+   * Wanted where they are: told to stay, on their way somewhere, or a scene is playing. Not one who only walks off in
+   * a place nobody plays now: that walk stands still, and would keep them from everyone till the player is back.
+   */
   busy(id: string): boolean
   /** They may go about their business again: gone when the player is away and doesn't see. */
   release(id: string): void
@@ -43,18 +49,17 @@ declare module '@sdk' {
 
 const PersonSchema = z.object({
   name: z.string(),
-  /** A skinned body, or a voxel rig with this head and these colours. */
-  skin: z.string().optional(),
-  ref: z.string().default('core:chibi'),
-  head: z.string().optional(),
-  colors: z.record(z.string(), z.string()).default({}),
+  /** The model they are drawn by. */
+  skin: z.string(),
+  /** What they do more or less than others with nothing to do. */
+  habits: z.object({ tempo: z.number().min(0).max(MOST_TEMPO).optional(), moves: z.record(z.string(), z.number().min(0)).optional() }).optional(),
 })
 
-const Config = z.object({
+export const Config = z.object({
   /** Pace when leading the player, and when coming up to them (blocks/s). */
   leadSpeed: z.number().min(0.3).max(8).default(2.9).meta({ label: 'lead speed', step: 0.1 }),
   comeSpeed: z.number().min(0.3).max(8).default(3.6).meta({ label: 'come speed', step: 0.1 }),
-  /** Walking pace of the rig (biped speed 1 = this many blocks/s). */
+  /** Their walking pace (biped speed 1 = this many blocks/s). */
   bipedPace: z.number().min(0.3).max(8).default(2.6).meta({ label: 'biped pace', step: 0.1 }),
   /** They come from this far (cells), and stop this far from the player (blocks). */
   from: z.number().int().min(2).max(30).default(6).meta({ step: 1 }),
@@ -84,18 +89,21 @@ const Config = z.object({
     kapa: {
       name: 'Капа',
       skin: 'onboarding:kapa',
-      ref: 'core:chibi',
-      head: 'onboarding:head_capybara',
-      colors: { s: '#a8784e', S: '#bf8f63', t: '#9fd18a', p: '#c8875a', o: '#6e4630' },
+      // nothing hurries her: she looks at the sky and yawns
+      habits: { tempo: 0.7, moves: { skyward: 1.8, yawn: 2, rock: 0.5, brush: 0.6 } },
     },
     osya: {
       name: 'Ося',
       skin: 'onboarding:osya',
-      ref: 'core:chibi',
-      head: 'onboarding:head_otter',
-      colors: { s: '#7a5238', S: '#e8d6bf', t: '#fffaf0', p: '#2f3e5c', o: '#3a2a22' },
+      // one who rows: reads the weather, eases the shoulders and stands as on a boat
+      habits: { moves: { skyward: 2, roll: 2, rock: 1.8, yawn: 0.5, brush: 0.4, scratch: 0.4 } },
     },
-    mira: { name: 'Мира', ref: 'museum:curator', colors: {} },
+    mira: {
+      name: 'Мира',
+      skin: 'museum:mira',
+      // big and unhurried: she looks about her hall, and dusts herself off as she does her finds
+      habits: { tempo: 0.8, moves: { peer: 1.6, brush: 1.8, rock: 0.5 } },
+    },
   }),
 })
 
@@ -113,6 +121,8 @@ interface Walk {
   waiting: boolean
   /** Comes up to the player, who turns to them. */
   meets: boolean
+  /** Only goes off: nobody needs them any more. */
+  off: boolean
   callIn: number
   done: () => void
 }
@@ -122,7 +132,7 @@ export default definePlugin({
   version: '0.1.0',
   description: 'Герои истории: сами приходят на сценку, провожают игрока и уходят',
   dependsOn: ['player'],
-  optionalDependsOn: ['scenes', 'emotes'],
+  optionalDependsOn: ['characters', 'scenes', 'emotes'],
 
   setup(api) {
     const cfg = api.config.define(Config)
@@ -157,27 +167,31 @@ export default definePlugin({
       about.delete(id)
       if (e) api.entities.despawn(e)
     }
+    const lookOf: Visitors['look'] = (id) => {
+      const p = cfg.people[id]
+      if (!p) return undefined
+      return {
+        shape: 'skinned',
+        ref: p.skin,
+        size: [1, 1, 1],
+        color: '#fff',
+        anchor: 'bottom',
+      }
+    }
     const put: Visitors['put'] = (id, at, opts) => {
       const p = cfg.people[id]
       if (!p) return undefined
       dismiss(id)
+      const model = lookOf(id)!
       const e = api.entities.spawn({
         name: p.name,
         transform: { ...at },
-        model: {
-          shape: 'rig',
-          ref: p.ref,
-          palette: p.colors,
-          ...(p.head ? { parts: { head: p.head } } : {}),
-          ...(p.skin ? { skin: p.skin } : {}),
-          size: [1, 1, 1],
-          color: '#fff',
-          anchor: 'bottom',
-        },
+        model,
         biped: { speed: 0 },
-        blobShadow: { radius: 0.34, opacity: 0.3 },
+        blobShadow: { radius: api.render.models.breadth(model)?.side ?? 0.34, opacity: 0.3 },
         visitor: { id },
       })
+      api.services.find('characters:pose')?.habits(e, p.habits ?? null)
       about.set(id, e)
       if (opts?.stay) staying.add(id)
       return e
@@ -193,7 +207,7 @@ export default definePlugin({
       return yb !== null && Math.abs(yb - api.world.surfaceY(a.x, a.z)) <= 1
     }
     const cellOf = (t: { x: number; z: number }): Cell => ({ x: Math.floor(t.x), z: Math.floor(t.z) })
-    const walk = (id: string, to: Cell, opts: { speed: number; near: number; lead?: boolean; meets?: boolean }): Promise<void> | null => {
+    const walk = (id: string, to: Cell, opts: { speed: number; near: number; lead?: boolean; meets?: boolean; off?: boolean }): Promise<void> | null => {
       const e = get(id)
       if (!e?.transform) return null
       stopWalk(id)
@@ -201,7 +215,7 @@ export default definePlugin({
       const path = api.walk.path(cellOf(e.transform), { to, goal, avoid: off, maxNodes: cfg.pathNodes })
       if (!path) return null
       return new Promise((done) => {
-        walks.set(id, { path, v: 0, speed: opts.speed, lead: !!opts.lead, waiting: false, meets: !!opts.meets, callIn: cfg.callEvery, done })
+        walks.set(id, { path, v: 0, speed: opts.speed, lead: !!opts.lead, waiting: false, meets: !!opts.meets, off: !!opts.off, callIn: cfg.callEvery, done })
       })
     }
 
@@ -277,13 +291,20 @@ export default definePlugin({
       return e
     }
 
+    /** The place they are in is the one being played: only there one walks. */
+    const played = (t: { x: number; z: number }) => api.interiors.roomAt(t.x, t.z) === api.interiors.current
+    const walksOffUnseen = (id: string) => {
+      const t = get(id)?.transform
+      return !!walks.get(id)?.off && !!t && !played(t)
+    }
     api.services.provide('visitors:people', {
       get,
+      look: lookOf,
       put,
       come,
       lead: (id, to, near = 0.5) => walk(id, to, { speed: cfg.leadSpeed, lead: true, near }) !== null,
       there: (id) => !walks.has(id),
-      busy: (id) => staying.has(id) || walks.has(id) || inScene(),
+      busy: (id) => staying.has(id) || inScene() || (walks.has(id) && !walksOffUnseen(id)),
       release: (id) => void staying.delete(id),
       dismiss,
     })
@@ -309,8 +330,7 @@ export default definePlugin({
             stopWalk(id)
             continue
           }
-          // (only the place being played has ground to walk on)
-          if (api.interiors.roomAt(t.x, t.z) !== api.interiors.current) continue
+          if (!played(t)) continue
           if (w.lead && p) {
             const behind = Math.hypot(p.x - t.x, p.z - t.z)
             w.waiting = behind > (w.waiting ? cfg.goOnAt : cfg.waitAt)
@@ -345,7 +365,7 @@ export default definePlugin({
     /** Off by themselves, out of the picture if there is such a way. */
     const goOff = (id: string, p: { x: number; z: number }) => {
       const to = comeFrom(cellOf(p))
-      if (to) void walk(id, to, { speed: cfg.goSpeed, near: 0.5 })
+      if (to) void walk(id, to, { speed: cfg.goSpeed, near: 0.5, off: true })
     }
     let look = 0
     api.systems.add({

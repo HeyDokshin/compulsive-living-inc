@@ -28,6 +28,7 @@ import {
 } from 'three'
 import type { EngineConfig } from '../engineConfig'
 import { createLightState, nightShare, sampleLight, type LightState } from './dayCycle'
+import { sunShare } from './footShade'
 import { gloomLights, lightsOn } from './glow'
 import { puddleSky } from './puddles'
 import { RoomReflections } from './RoomReflections'
@@ -87,6 +88,8 @@ export class SceneLighting {
   outdoors = true
   /** How gloomy the day is now (0…1, see `LightState.gloom`). */
   gloom = 0
+  /** How much sun there is for things to cast a shadow in (0…1); 0 in a room, at night and with shadows off. */
+  sunlit = 0
   /** Per-frame light adjustment (the engine routes it through the `light:adjust` hook — weather). */
   adjustLight?: (state: LightState, hour: number) => LightState
 
@@ -256,6 +259,7 @@ export class SceneLighting {
       this.probe.intensity = 0
     }
     this.placeSun(dir, ctx.cull, ctx.target)
+    this.sunlit = this.outdoors && this.sun.castShadow ? sunShare(light.dayCycle ? this.lightState.sunIntensity : light.sunIntensity) : 0
     // windows and lamps: lit in the evening outside, always in a room
     const g = this.cfg.render.glow
     this.uniforms.glow.uGlow.value =

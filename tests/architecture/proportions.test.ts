@@ -158,6 +158,20 @@ describe('proportions: trees', () => {
   })
 })
 
+describe('proportions: characters', () => {
+  /** What stands so high over a head without making its owner any bigger (blocks): Pip's pompom, Myata's horns, Koritsa's antlers, Lukyan's tuft. */
+  const OVER: Record<string, number> = { 'events:pip': 0.15, 'events:myata': 0.13, 'events:koritsa': 0.34, 'workshops:lukyan': 0.04 }
+  /** Everyone drawn from a file, with their ears and hats (blocks). */
+  const heights = [...models.values()].filter((m) => m.skinned?.height).map((m): [string, number] => [m.id, m.skinned!.height! - (OVER[m.id] ?? 0)])
+
+  it('finds the characters', () => expect(heights.length).toBeGreaterThan(15))
+
+  it.each(heights)('%s: stands level with the others', (_id, height) => {
+    expect(height).toBeGreaterThanOrEqual(1.36)
+    expect(height).toBeLessThanOrEqual(1.56)
+  })
+})
+
 describe('proportions: rooms', () => {
   it('the player is as tall as the rule assumes', () => expect(H).toBe(1.4))
 

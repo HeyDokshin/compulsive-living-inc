@@ -8,6 +8,7 @@ import {
   Quaternion,
   Skeleton,
   SkinnedMesh,
+  Vector3,
   type Material,
   type Object3D,
 } from 'three'
@@ -29,9 +30,9 @@ afterEach(() => {
 })
 
 /** A library whose files arrive when the test says so. */
-function library(attachment?: unknown, body?: () => object) {
+function library(attachment?: unknown, body?: () => object, def?: object) {
   const arrive: Array<() => void> = []
-  const lib = new SkinnedLibrary(uniforms, { get: () => ({ skinned: { attachment } }) } as never)
+  const lib = new SkinnedLibrary(uniforms, { get: () => ({ skinned: { attachment, ...def } }) } as never)
   const template = () => {
     const scene = new Group()
     const joint = new Group()
@@ -86,9 +87,9 @@ describe('skinned characters', () => {
 })
 
 it('attaches clothing to one clone in bind space and follows its bone', async () => {
-  const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1] })
+  const { lib, arrive } = library([{ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], turn: [0, 0, 0] }])
   const wrap = new Group()
-  const dressed = lib.create('a:b', (slot) => (slot === 'wrap' ? wrap : undefined))
+  const dressed = lib.create('a:b', { part: (slot) => (slot === 'wrap' ? wrap : undefined) })
   const plain = lib.create('a:b')
   arrive[0]!()
   await expect.poll(() => wrap.parent?.name).toBe('joint')
@@ -100,11 +101,51 @@ it('attaches clothing to one clone in bind space and follows its bone', async ()
   expect(wrap.matrixWorld.elements[13]).toBeCloseTo(3)
 })
 
+it('puts each thing where its slot is, turned as the fit says, and nothing on a slot the model has not', async () => {
+  const { lib, arrive } = library([
+    { slot: 'wrap', bone: 'joint', at: [0, 1, 0], scale: [1, 1, 1], turn: [0, 0, 0] },
+    { slot: 'hat', bone: 'joint', at: [0, 2, 0.5], scale: [2, 1, 2], turn: [0, 90, 0] },
+  ])
+  const things: Record<string, Group> = { hat: new Group(), glasses: new Group() }
+  const asked: string[] = []
+  const view = lib.create('a:b', { part: (slot) => (asked.push(slot), things[slot]) })
+  arrive[0]!()
+  await expect.poll(() => things.hat!.parent?.name).toBe('joint')
+  expect(asked).toEqual(['wrap', 'hat'])
+  expect(things.glasses!.parent).toBeNull()
+  view.updateMatrixWorld()
+  // (the way it looks, one step ahead of it: turned to the side and twice as long)
+  const ahead = things.hat!.localToWorld(new Vector3(0, 0, 1))
+  expect(ahead.toArray().map((n) => +n.toFixed(3) + 0)).toEqual([2, 2, 0.5])
+  // a hat sits still where a fit asks for no tilt
+  const rest = things.hat!.quaternion.clone()
+  const anim = view.userData.skinned as SkinnedAnim
+  for (let i = 0; i < 6; i++) {
+    view.position.x += 0.05
+    anim.update(1 / 60)
+  }
+  expect(things.hat!.quaternion.angleTo(rest)).toBeLessThan(1e-6)
+})
+
+it('two of one kind may be of different height, and have lashes of their own', async () => {
+  const faces: Array<number | undefined> = []
+  const eyes = { left: [0.1, 1.5], right: [-0.1, 1.5], size: [0.04, 0.05], lashes: 0, brow: { over: 0.1, high: 0.05 } }
+  const steps = { stride: 0.8 }
+  const face = (as?: { eyes?: { lashes: number } }) => void faces.push(as?.eyes?.lashes)
+  const { lib, arrive } = library(undefined, () => ({ scale: 2, eyeLevel: 1.5, sole: 0, walkSteps: steps, runSteps: steps, face }), { eyes })
+  const views = [lib.create('a:b'), lib.create('a:b', { scale: 0.9, face: { lashes: 3 } })]
+  arrive[0]!()
+  await expect.poll(() => views.map(meshes)).toEqual([1, 1])
+  expect(views.map((v) => v.children[0]!.scale.y)).toEqual([2, 1.8])
+  expect(faces).toEqual([0, 3])
+  expect(steps.stride).toBe(0.8)
+})
+
 it('what one wears tilts as one moves, and in other clothes one starts at rest', async () => {
-  const { lib, arrive } = library({ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], tilt: 10 })
+  const { lib, arrive } = library([{ slot: 'wrap', bone: 'joint', at: [0, 2, 0], scale: [1, 1, 1], turn: [0, 0, 0], tilt: 10 }])
   const dress = async () => {
     const wrap = new Group()
-    const view = lib.create('a:b', () => wrap)
+    const view = lib.create('a:b', { part: () => wrap })
     if (arrive.length) arrive.pop()!()
     await expect.poll(() => wrap.parent).not.toBeNull()
     return { view, wrap, rest: wrap.quaternion.clone(), anim: view.userData.skinned as SkinnedAnim }

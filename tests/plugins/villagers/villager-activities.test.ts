@@ -43,7 +43,7 @@ function village(schedule: Array<[number, number, string]>, way: () => boolean =
     wearMood: () => {},
   })
   const brain = (dt = 5): Brain => (tick({ dt }), routine.brains.get(npc)!)
-  return { g, activities, brain, asked, npc }
+  return { g, activities, brain, asked, npc, routine }
 }
 
 it("a mod's activity is where its villager goes at its hour, and what they turn to there", () => {
@@ -178,4 +178,89 @@ it('goes in by a door that is open by then, and comes out by one', () => {
   Object.assign(at, { x: 30.5, z: 32.5 })
   for (let i = 0; i < 3; i++) v.brain(0.1)
   expect(b.asleep).toBe(true)
+})
+
+/** A neighbour with a spoon in hand beside a dry flower, at the moment they have begun to water it. */
+function gardener(carried: number | null = 1) {
+  const v = village([[0, 24, 'garden']])
+  v.g.spawn({ flower: { watered: 0 }, transform: { x: 12.5, y: 4, z: 14.5, rotY: 0 } } as never)
+  const usedWith: Array<number | null> = []
+  Object.assign(v.g.api, {
+    interactions: { at: (e: typeof v.npc) => (usedWith.push(e.inventory!.equipped), {}), perform: () => ({ id: 'garden:water' }) },
+  })
+  const inventory = {
+    slots: [
+      { id: 'core:watering_can', count: 1 },
+      { id: 'core:spoon', count: 1 },
+    ],
+    equipped: carried,
+  }
+  Object.assign(v.npc, { inventory })
+  const start = () => {
+    for (let i = 0; i < 200 && !v.npc.biped!.action; i++) v.brain(0.1)
+    expect(v.npc.biped!.action?.name).toBe('water')
+  }
+  start()
+  return { ...v, inventory, usedWith, start }
+}
+
+it('one who waters a flower has the can in hand till the move is over, then what they carried', () => {
+  for (const carried of [1, null]) {
+    const v = gardener(carried)
+    expect([v.usedWith, v.inventory.equipped]).toEqual([[0], 0])
+    for (let i = 0; i < 5; i++) v.brain(0.1)
+    expect(v.inventory.equipped).toBe(0)
+    v.npc.biped!.action = null
+    v.brain(0.1)
+    expect(v.inventory.equipped).toBe(carried)
+    // and so the next time
+    v.start()
+    expect(v.inventory.equipped).toBe(0)
+    v.npc.biped!.action = { name: 'wave', t: 0 }
+    v.brain(0.1)
+    expect(v.inventory.equipped).toBe(carried)
+    expect(v.npc.biped!.action.name).toBe('wave')
+  }
+})
+
+it('nothing to water after all: the can does not stay in hand', () => {
+  const v = gardener()
+  v.npc.biped!.action = null
+  v.brain(0.1)
+  Object.assign(v.g.api.interactions as object, { perform: () => null })
+  for (let i = 0; i < 200 && v.usedWith.length < 2; i++) v.brain(0.1)
+  expect([v.usedWith, v.inventory.equipped]).toEqual([[0, 0], 1])
+})
+
+it('called away while watering, they put the can away and the move ends there', () => {
+  const calls: Array<(v: ReturnType<typeof gardener>) => void> = [
+    (v) => v.routine.talkWith(v.npc),
+    (v) => void v.routine.held.set('v:mila', null),
+    (v) => void v.routine.put('v:mila', { x: 20, z: 20 }),
+    (v) => v.g.events.emit('interior:changed', { id: 'v:room' }),
+  ]
+  for (const call of calls) {
+    const v = gardener()
+    v.npc.biped!.action!.t = 0.4
+    call(v)
+    v.brain(0.1)
+    expect(v.inventory.equipped).toBe(1)
+    // (the next frame that moves the body ends it: see `characters:biped`)
+    expect(v.npc.biped!.action).toEqual({ name: 'water', t: 0.4, duration: 0.4 })
+    // not begun yet: there is nothing to end
+    const w = gardener()
+    call(w)
+    w.brain(0.1)
+    expect([w.inventory.equipped, w.npc.biped!.action]).toEqual([1, null])
+  }
+})
+
+it('dressed anew while watering, they go back to what they carry now', () => {
+  const v = gardener()
+  Object.assign(v.inventory, { slots: [{ id: 'core:watering_can', count: 1 }], equipped: null })
+  v.brain(0.1)
+  expect(v.inventory.equipped).toBe(0)
+  v.npc.biped!.action = null
+  v.brain(0.1)
+  expect(v.inventory.equipped).toBeNull()
 })

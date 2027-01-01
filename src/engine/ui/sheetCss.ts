@@ -38,7 +38,8 @@ export const SHEET_CSS = /* css */ `
   background: var(--lg-pane-film); -webkit-backdrop-filter: blur(var(--lg-pane-frost)) saturate(1.3); backdrop-filter: blur(var(--lg-pane-frost)) saturate(1.3); box-shadow: 0 20px 50px rgba(24, 28, 44, .22); }
 .cl-ui[data-lglass] :is(.cl-sheet, .cl-dialogue)[data-glass] { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cl-sheet::before, .cl-dialogue::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: ${LEAVES}; pointer-events: none; }
-.cl-sheet::after, .cl-dialogue::after { content: ''; position: absolute; inset: -9px; border-radius: 55px; border: 1.5px solid var(--sh-line); opacity: .75; pointer-events: none; }
+/* (the line under all that stands on the panel: a speaker's name goes over its edge) */
+.cl-sheet::after, .cl-dialogue::after { content: ''; position: absolute; inset: -9px; z-index: -1; border-radius: 55px; border: 1.5px solid var(--sh-line); opacity: .75; pointer-events: none; }
 /* the island stays as it is; only the foot of the picture is a little darker, for the words there */
 .cl-backdrop.sheet::before { content: ''; position: absolute; inset: auto 0 0; height: 82px; background: linear-gradient(0deg, rgba(20, 24, 34, .58), rgba(20, 24, 34, .34) 55%, rgba(20, 24, 34, 0)); pointer-events: none; }
 /* the black bars of a talk's picture (plugins/cutscene) step aside for a page of a window */
@@ -235,7 +236,7 @@ button.cl-act:active { transform: scale(.94); }
 .cl-ui .cl-act[data-of='start'] b.key { background: #ece8e6; }
 .cl-act[data-of='start'] b.pad { padding: 0 6px; background: var(--sh-ink); color: #fff; font-size: 15px; }
 .cl-ui[data-device='touch'] button.cl-act[data-of='start'] { background: #fff; padding: 12px 26px; }
-.cl-act:is([data-of='pad'], [data-of='tabs']) b.pad { padding: 0 8px; background: rgba(255, 255, 255, .92); color: var(--sh-ink); font-size: 14px; }
+.cl-act:is([data-of='pad'], [data-of='tabs'], [data-of='rt']) b.pad { padding: 0 8px; background: rgba(255, 255, 255, .92); color: var(--sh-ink); font-size: 14px; }
 
 @media (max-width: 560px), (max-width: 760px) and (min-height: 541px) {
   /* what is told over a page of a window goes to its title: below are the things a finger is at */

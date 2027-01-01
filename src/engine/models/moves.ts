@@ -1,9 +1,13 @@
 import { AnimationClip, Euler, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type Bone, type Object3D } from 'three'
+import { offHead, wholeOff, type Headroom } from './headroom'
 import { meetPalms, type Palms } from './meet'
-import { crouchAt, turnAt, type MoveKey } from './motion'
+import { crouchAt, turnAt, type MoveKey, type Turn } from './motion'
+import { offTrunk, type Trunkroom } from './trunkroom'
 
 export interface MoveDef {
   seconds: number
+  whole?: boolean
+  pair?: boolean
   keys: MoveKey[]
 }
 
@@ -69,15 +73,31 @@ export function overlays(scene: Object3D, pose: Standing, bones: Record<string, 
   return out
 }
 
+/** Whether a move has an arm in it, and so a hand that may come to the head. */
+export const movesArm = ({ keys }: MoveDef): boolean => keys.some((k) => k.bones.upper_armR || k.bones.upper_armL)
+
+/** What of a body a move is fitted to. */
+export interface Fits {
+  /** Where the palms are: hands that clap meet. */
+  palms?: Palms | null
+  /** How far the head reaches: no hand goes into it. */
+  room?: Headroom | null
+  /** How far the body reaches forward: no hand is sunk in it. */
+  trunk?: Trunkroom | null
+  /** How it stands, if that was asked before. */
+  pose?: Standing
+}
+
 /**
  * A clip of a hand-made move (`skinned.moves`) for one skeleton. Its bones turn from how they are in the
  * idle clip, about the character's own axes (x to its left, y up, z forward), so one description fits
- * every character whatever its bones' rest pose.
+ * every character whatever its bones' rest pose. `body`: what it has the move fitted to, so far as it could be measured.
  */
-export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined, palms?: Palms | null): AnimationClip {
-  const pose = standing(scene, idle)
+export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bone, idle: AnimationClip | undefined, body: Fits = {}): AnimationClip {
+  const { palms, room, trunk, pose = standing(scene, idle) } = body
   const { bones, stand, worldOf } = pose
-  const def = palms && made.keys.some((k) => k.meet) ? { ...made, keys: made.keys.map((k) => (k.meet ? meetPalms(scene, pose, k, palms) : k)) } : made
+  const keys = made.whole && room ? wholeOff(pose, made.keys, room) : made.keys
+  const def = { ...made, keys: keys.map((k) => (k.meet && palms ? meetPalms(scene, pose, k, palms) : room ? offHead(pose, k, room, made.pair) : k)) }
   let hips = root.position.clone()
   const hipTrack = idle?.tracks.find((t) => t.name === `${root.name}.position`)
   if (hipTrack) hips = new Vector3().fromArray(hipTrack.values)
@@ -86,6 +106,11 @@ export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bo
   const times = new Float32Array(frames)
   for (let i = 0; i < frames; i++) times[i] = (i / (frames - 1)) * def.seconds
   const crouches = def.keys.some((k) => k.crouch !== 0)
+  const turned = [...new Set(def.keys.flatMap((k) => Object.keys(k.bones)))]
+  const turnsAt = (frame: number) => Object.fromEntries(turned.map((bone) => [bone, turnAt(def.keys, bone, frame / (frames - 1))])) as Record<string, Turn>
+  const meet = made.keys.some((k) => k.meet)
+  const together = meet || made.pair ? { until: made.keys.at(-1)!.at, meet } : null
+  const off = trunk ? offTrunk(pose, trunk, frames, turnsAt, together) : []
   const euler = new Euler()
   const turn = new Quaternion()
   const tracks = []
@@ -103,7 +128,7 @@ export function buildMove(name: string, made: MoveDef, scene: Object3D, root: Bo
     const values = new Float32Array(frames * 4)
     for (let i = 0; i < frames; i++) {
       const at = i / (frames - 1)
-      const [x, y, z] = turnAt(def.keys, b.name, at)
+      const [x, y, z] = off[i]?.[b.name] ?? turnAt(def.keys, b.name, at)
       const bend = leg ? crouchAt(def.keys, at) * BEND[leg[1]!]! : 0
       turn.setFromEuler(euler.set((x + bend) * RAD, y * RAD, z * RAD))
       turn

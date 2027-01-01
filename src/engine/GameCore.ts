@@ -15,6 +15,7 @@ import { MaterialSchema, type MaterialDef } from './materials/schema'
 import { WorldService } from './world/WorldService'
 import type { WorldGenStep } from './world/WorldGen'
 import { DrawingSchema, type DrawingDef } from './models/drawings'
+import { MarkDefSchema, type MarkDef } from './models/markDefs'
 import { ModelDefSchema, RigDefSchema, type ModelDef, type RigDef } from './models/defs'
 import { ItemDefSchema, type ItemDef } from './items/defs'
 import { Interactions, type InteractionDef } from './interact/Interactions'
@@ -58,6 +59,7 @@ export class GameCore {
   readonly rigs: Registry<RigDef>
   /** Pictures on made things. */
   readonly drawings: Registry<DrawingDef>
+  readonly marks: Registry<MarkDef>
   readonly items: Registry<ItemDef>
   readonly interactionDefs: Registry<InteractionDef>
   readonly sounds: Registry<SoundDef>
@@ -102,6 +104,7 @@ export class GameCore {
     this.models = reg('models', ModelDefSchema as ZodType<ModelDef>)
     this.rigs = reg('rigs', RigDefSchema as ZodType<RigDef>)
     this.drawings = reg('drawings', DrawingSchema as ZodType<DrawingDef>)
+    this.marks = reg('marks', MarkDefSchema as ZodType<MarkDef>)
     this.items = reg('items', ItemDefSchema as ZodType<ItemDef>)
     this.interactionDefs = reg<InteractionDef>('interactions')
     this.sounds = reg('sounds', SoundDefSchema as ZodType<SoundDef>)

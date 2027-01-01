@@ -2,10 +2,9 @@ import type { SceneUniforms } from '../render/SceneUniforms'
 import type { Finish } from '../items/finish'
 import { Group, InstancedMesh, Mesh, type BufferGeometry, type Material, type Object3D, type Texture } from 'three'
 import type { Registry } from '../registry/Registry'
-import type { ModelSpec } from '../types'
+import type { Registries } from '../types'
 import type { FabricTextures } from '../render/fabric'
 import { weathered, disposeWeathered } from '../render/surfaceWeather'
-import { TINY_NO_SHADOW_PARTS } from '../render/lod'
 import type { ModelDef, RigDef } from './defs'
 import type { ModelBuild } from './thingMesh'
 import { addShutters } from './shutters'
@@ -32,11 +31,10 @@ import { ModelFabrics } from './ModelFabrics'
 import { aboutPivot, ModelGeometries } from './ModelGeometries'
 import { ModelMaterials } from './ModelMaterials'
 import { ModelSpots } from './modelSpots'
-import { chimneysFor, lampsFor, leafKey, placeMatrices, resolveColors } from './modelGeometry'
-import { PLUSH_LOOK, type CharacterLook, type Copy, type FaceSlot, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
-import { RoundParts } from './RoundParts'
+import { chimneysFor, lampsFor, leafKey, placeMatrices, resolveColors, smoothstep } from './modelGeometry'
+import { PLUSH_LOOK, type CharacterLook, type Copy, type ModelLamp, type ModelSpot, type Pattern } from './modelTypes'
 
-export type { CharacterLook, FaceSlot, ModelLamp, ModelSpot } from './modelTypes'
+export type { CharacterLook, ModelLamp, ModelSpot } from './modelTypes'
 export { surfaceFor } from './thingMesh'
 
 const log = createLogger('models')
@@ -50,7 +48,7 @@ export class ModelLibrary {
   private ready = new Map<string, VoxelModel | null>()
   microBevel = false
   surfaceDetail = false
-  /** Round characters (`round` rigs): smooth parts, fur and drawn faces. Set from the engine config. */
+  /** Characters, their fur, and what is soft and round. Set from the engine config. */
   look: CharacterLook = { ...PLUSH_LOOK }
   /** How things are built from voxels (`render.models`). Set from the engine config. */
   build: ModelBuild = { style: 'auto', bevel: 0.45, maxBoxes: 36, merge: 70 }
@@ -58,11 +56,10 @@ export class ModelLibrary {
   /** Still glTF things (`mesh` on a model). */
   readonly meshes: MeshLibrary
   private meshModels = new Map<string, MeshModel>()
-  /** Skinned glTF characters (`skin` on a rig's model). */
+  /** Skinned glTF characters (`skinned`). */
   readonly skinned: SkinnedLibrary
   private readonly fabric = new ModelFabrics(this)
   private readonly geometries = new ModelGeometries(this, this.fabric, this.meshModels)
-  private readonly round: RoundParts
   readonly materials: ModelMaterials
   /** The pictures on made things (`drawings`), all in one. */
   private readonly atlas: FaceAtlas
@@ -87,25 +84,24 @@ export class ModelLibrary {
     private models: Registry<ModelDef>,
     private rigs: Registry<RigDef>,
     private drawn?: Registry<DrawingDef>,
+    private marks?: Registry<Registries['marks']>,
   ) {
-    this.atlas = new FaceAtlas(drawn)
+    this.atlas = new FaceAtlas(drawn, (load) => void this.loads.track(load))
     this.materials = new ModelMaterials(uniforms, this.fabric, this.meshModels, this.atlas)
     this.made = new MadeModels(this, this.geometries, this.materials, this.atlas)
-    this.round = new RoundParts(uniforms, this, this.geometries, this.fabric, this.materials.byLook)
-    this.skinned = new SkinnedLibrary(uniforms, models, this.loads, this.pictures)
+    this.skinned = new SkinnedLibrary(uniforms, models, marks, this.loads, this.pictures)
     this.meshes = new MeshLibrary(uniforms, models, this.pictures)
   }
 
   private built = ''
   /**
-   * The models or rigs were registered again: forget what was built from them, unless they are what they were
-   * (plugins reloading put the same content back). Clearing for nothing would rebuild every view, and what plugins
-   * still hold of the freed pictures would go back to the graphics card with nobody left to free it.
+   * The models or rigs were registered again: forget what was built from them, unless they are what they were (plugins
+   * reload): every view would be rebuilt, and freed pictures plugins still hold go back to the card with nobody to free them.
    * `files` tells a new set of files apart: one may have changed behind the same address. False: nothing changed.
    */
   refresh(files: number): boolean {
     // (told by its number: the text itself is megabytes)
-    const now = [files, ...[this.models, this.rigs, this.drawn].map((r) => hashText(JSON.stringify(r?.all() ?? [], withoutFiles)))].join('|')
+    const now = [files, ...[this.models, this.rigs, this.drawn, this.marks].map((r) => hashText(JSON.stringify(r?.all() ?? [], withoutFiles)))].join('|')
     if (now === this.built) return false
     this.built = now
     this.clear()
@@ -115,7 +111,6 @@ export class ModelLibrary {
   /** Drop caches (content changed). Objects still showing an old geometry upload it again by themselves. */
   clear(): void {
     this.geometries.clear()
-    this.round.clear()
     this.made.clear()
     this.cut.clear()
     this.atlas.clear()
@@ -134,7 +129,6 @@ export class ModelLibrary {
     this.clear()
     this.materials.dispose()
     this.atlas.dispose()
-    this.round.dispose()
     this.skinned.dispose()
     this.meshes.dispose()
     this.fabrics = null
@@ -164,9 +158,7 @@ export class ModelLibrary {
       if (def.winged) return void group.add(this.createRig(id, { scale: opts.scale ?? def.scale, shadow: opts.shadow, bones: false }))
       const s = opts.scale ?? def.scale
       const pivot = def.pivot ?? defaultPivot(model)
-      const whole = def.made
-        ? this.made.object(id, def, pivot, opts, opts.far)
-        : this.mesh(id, model, pivot, opts.palette, def, opts.pattern, opts.finish, opts.far)
+      const whole = def.made ? this.made.object(id, def, pivot, opts, opts.far) : this.mesh(id, model, pivot, opts.palette, def, opts)
       if (!whole) return
       const o = opts.turned ? this.cut.apart(def, whole, opts.turned, this.materials.glow) : whole
       group.userData.dispose = o.userData.dispose
@@ -280,9 +272,7 @@ export class ModelLibrary {
     opts: {
       scale?: number
       palette?: Record<string, string>
-      clothing?: ModelSpec['clothing']
       parts?: Record<string, string>
-      face?: Record<string, string | number | boolean>
       shadow?: boolean
       /** An insect on its bones (default) or standing still. */
       bones?: boolean
@@ -290,15 +280,12 @@ export class ModelLibrary {
   ): Object3D {
     const root = new Group()
     root.name = id
-    // the drawn face's own style over the head's (read by whoever paints faces)
-    if (opts.face) root.userData.faceStyle = opts.face
     const rig = this.rigs.get(id)
     if (!rig) {
       log.warn(`unknown rig "${id}"`)
       return root
     }
     const scale = opts.scale ?? rig.scale
-    const round = rig.round && this.look.round ? rig.round : null
     root.userData.rig = id
     const inner = new Group() // voxel space → world units
     inner.scale.setScalar(scale)
@@ -323,26 +310,14 @@ export class ModelLibrary {
       if (part.hidden) g.visible = false
       if (!modelId || modelId === 'none' || (part.hidden && opts.bones === false)) continue
       this.withModel(modelId, (model, def) => {
-        const castShadow = opts.shadow !== false && !TINY_NO_SHADOW_PARTS.has(part.name)
-        if (round && !def.mesh) {
-          // a part's own model can be rounder or crisper than the rig (a soft body under a round head)
-          for (const o of this.round.part(modelId, model, part.pivot, opts.palette, def, def.round ?? round, castShadow)) {
-            const f = opts.clothing?.[part.name]
-            if (f && o instanceof Mesh) o.material = this.materials.finishes.get(o.material as Material, f)
-            g.add(o)
-            // A first frame may have cached an empty list while the part was loading.
-            if (o.userData.fur) delete root.userData.furShells
-          }
-          return
-        }
+        const castShadow = opts.shadow !== false
         if (def.made) {
-          const look = { palette: opts.palette, finish: opts.clothing?.[part.name] }
-          const o = this.made.object(modelId, def, part.pivot, look, false)
+          const o = this.made.object(modelId, def, part.pivot, { palette: opts.palette }, false)
           for (const mesh of o.children) mesh.castShadow &&= castShadow
           g.add(o)
           return
         }
-        const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def, undefined, opts.clothing?.[part.name])
+        const mesh = this.mesh(modelId, model, part.pivot, opts.palette, def, { round: rig.round })
         if (mesh && def.insect && opts.bones !== false) {
           const walks = insectOnBones(mesh, def.insect, this.materials.insect())
           walks.castShadow = castShadow
@@ -358,21 +333,33 @@ export class ModelLibrary {
     return root
   }
 
-  /** Every drawn face in the scene (rig heads with a `face`), for the plugin that paints them. */
-  eachFace(fn: (slot: FaceSlot) => void): void {
-    this.round.eachFace(fn)
-  }
-
-  /** Current global fur shell ceiling for the active camera zoom. */
-  get currentFurShells(): number {
-    return this.round.currentFurShells
-  }
-
-  /** Once a frame: how many fur shells to draw for this many screen pixels per voxel (see `RoundParts.updateFur`). */
-  updateFur(pixelsPerVoxel: number): void {
-    this.round.updateFur(pixelsPerVoxel)
+  /**
+   * Once a frame: how much of the fur and of the weave shows at this many screen pixels per voxel, and how the light
+   * falls on what is soft. `dt`: seconds since the last one; characters nobody shows leave memory by them. The wind is
+   * in the fur, the ears and the tails only `outdoors` (not in a room, nor in a portrait).
+   */
+  updateFur(pixelsPerVoxel: number, dt = 0, outdoors = false): void {
     const l = this.look
+    const { plush, fabric } = this.uniforms
+    this.skinned.tidy(dt)
+    this.skinned.blow(outdoors ? l.softWind : 0)
     furAt(this.skinned.fur, pixelsPerVoxel, l.fur ? l.maxShells * l.skinShells : 0, l.skinFurFrom, l.skinFurFull)
+    plush.uFurWind.value = outdoors ? l.furWind : 0
+    plush.uRim.value = l.rim
+    plush.uRimBack.value = l.rimBack
+    plush.uSheen.value = l.sheen
+    plush.uBump.value = l.bump
+    plush.uShade.value = l.shade
+    plush.uFill.value = l.fill
+    plush.uFillFeet.value = l.fillFeet
+    plush.uFillDark.value = l.fillDark
+    plush.uRimSun.value = l.rimSun
+    plush.uRimLamp.value = l.rimLamp
+    plush.uEarGlow.value = l.earGlow
+    // Keep a stable mip chain as the zoom changes so regenerated fibers cannot jump between sizes.
+    const near = l.fabric ? smoothstep(l.weaveFrom, l.weaveFull, pixelsPerVoxel) : 0
+    fabric.uMatFade.value = near
+    if (near > 0) this.fabrics?.setLevel(128)
   }
 
   private readonly expanded = new WeakMap<ModelDef, ModelDef>()
@@ -419,6 +406,11 @@ export class ModelLibrary {
   /** Done when every model and character asked for so far has loaded (or failed to). */
   async settled(): Promise<void> {
     await Promise.all([...this.parsed.values(), this.skinned.settled()])
+  }
+
+  /** Done when the photos on things made so far have come: for a picture that is taken once. */
+  drawingsReady(): Promise<void> {
+    return this.atlas.ready()
   }
 
   /** Its size and where it is drawn from, counted from its least corner (voxels). */
@@ -539,7 +531,7 @@ export class ModelLibrary {
   /** Every part of a rig standing still: geometry, scale, key and where it goes (world units) — for instancing. */
   rigGeometry(
     id: string,
-    opts: { scale?: number; palette?: Record<string, string>; clothing?: ModelSpec['clothing']; parts?: Record<string, string> },
+    opts: { scale?: number; palette?: Record<string, string>; parts?: Record<string, string> },
     cb: (
       geo: BufferGeometry,
       scale: number,
@@ -563,17 +555,17 @@ export class ModelLibrary {
       if (!modelId || modelId === 'none') continue
       this.withModel(modelId, (model, def) => {
         const at: [number, number, number] = [part.at[0] * scale, part.at[1] * scale, part.at[2] * scale]
-        const f = opts.clothing?.[part.name]
         if (def.made) {
-          const look = { palette: opts.palette, finish: f }
-          return this.eachMade(modelId, def, part.pivot, look, (p, lod, shade) => cb(p.geo, scale, p.key, at, p.material, where, lod, shade))
+          return this.eachMade(modelId, def, part.pivot, { palette: opts.palette }, (p, lod, shade) =>
+            cb(p.geo, scale, p.key, at, p.material, where, lod, shade),
+          )
         }
         const { geo, key } = this.geometries.of(modelId, model, part.pivot, opts.palette, def, rig.round)
         if (!geo.index!.count) return
         const lod = this.geometries.lod(modelId, model, part.pivot, opts.palette, def, rig.round, geo, key)
-        const look = leafKey(def, opts.palette) + paintKey(def, opts.palette) + (f ? JSON.stringify(f) : '')
+        const look = leafKey(def, opts.palette) + paintKey(def, opts.palette)
         if (look && lod) lod.key += look
-        const material = this.materials.finishes.get(this.materials.of(modelId, def, geo, undefined, opts.palette), f)
+        const material = this.materials.of(modelId, def, geo, undefined, opts.palette)
         cb(geo, scale, key + look, at, material, where, lod)
       })
     }
@@ -586,11 +578,9 @@ export class ModelLibrary {
     pivot: [number, number, number],
     palette: Record<string, string> | undefined,
     def: ModelDef,
-    pattern?: Pattern,
-    finish?: Finish,
-    far = false,
+    { pattern, finish, far, round }: { pattern?: Pattern; finish?: Finish; far?: boolean; round?: RigDef['round'] },
   ): Mesh | null {
-    const { geo } = far && def.fish ? this.geometries.fish(id, model, palette, def, true) : this.geometries.of(id, model, pivot, palette, def)
+    const { geo } = far && def.fish ? this.geometries.fish(id, model, palette, def, true) : this.geometries.of(id, model, pivot, palette, def, round)
     if (!geo.index!.count) return null
     const material = this.materials.of(id, def, geo, pattern, palette)
     return shadedMesh(geo, this.materials.finishes.get(material, finish), leafShadow(material))

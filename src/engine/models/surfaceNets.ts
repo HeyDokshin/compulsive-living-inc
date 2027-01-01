@@ -1,7 +1,7 @@
 /**
  * Surface nets over a density grid (pure, no three.js): one vertex per grid cell the surface passes
  * through (the average of its edge crossings), quads around every crossed edge, smooth normals
- * from the density gradient. Used for round characters and smoothed voxel models.
+ * from the density gradient. Used for things worn and other soft (`sdf`) shapes, and for smoothed voxel models.
  */
 
 export interface NetsGrid {

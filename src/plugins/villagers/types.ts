@@ -1,5 +1,6 @@
 /** What the villagers plugin keeps and shows to others: the content's shapes, a resident, the hooks and events. */
-import type { Cell, Entity, RegistryEntry } from '@sdk'
+import type { Cell, Entity, RegistryEntry, WearSlot } from '@sdk'
+import type { Habits } from '@shared/idle'
 import type { TouristState } from './tourism'
 import type { DayLook } from './day'
 import type { Answer, Fit, LineDef } from './talk'
@@ -15,8 +16,10 @@ export interface PersonalityDef extends RegistryEntry {
   schedule: Array<[number, number, string]>
   /** Moods they wake up in (`villagers:moods` → how often). */
   moods: Record<string, number>
-  /** Outfits they put on now and then besides their own. */
+  /** Outfits they put on now and then (`villagers:outfits`). */
   wardrobe: string[]
+  /** What they do more or less than others with nothing to do. */
+  habits?: Habits
 }
 
 /** A mood of the day: the face they rest in and what shows over their head. It never opens or closes anything. */
@@ -61,8 +64,10 @@ export interface Fancy {
 
 export interface OutfitDef extends RegistryEntry {
   name: string
-  parts: Record<string, string>
+  /** The scarf put on over their model (a model id), and its colours (`k`, `c`). */
+  wrap?: string
   colors: Record<string, string>
+  /** What they carry in it, for those who have a model of their own for this outfit (`skins`). */
   prop?: string
 }
 
@@ -70,23 +75,25 @@ export interface VillagerDef extends RegistryEntry {
   name: string
   she: boolean
   animal: string
-  head: string
-  /** Relative body scale (1 = player size; bears/deer slightly taller, mice/hedgehogs smaller). */
+  /** How tall they are beside their model's own height (1). */
   scale?: number
-  /** Default modular outfit id (`villagers:outfits`). */
-  outfit?: string
-  /** Innate species body parts (tail, quills, paws, talons, wings, chest fur). */
-  anatomy?: Record<string, string>
-  /** Skinned model drawn instead of the rig while they wear their own outfit. */
-  skin?: string
-  /** Skinned models for other outfits (outfit id → model id); wraps layer over the original model. */
+  /** The character model they are drawn by. */
+  skin: string
+  /** The dye channel of the scarf their model has on: on a day with a scarf it is dyed, and nothing is put over it. */
+  scarf?: string
+  /** Things of their own over the model, on in any outfit: a model by slot; each is coloured by its slot's letter in `colors`. */
+  wear?: Partial<Record<WearSlot, string>>
+  /** Their face over the model's own (`lashes`: so many to an eye). */
+  face?: Record<string, string | number | boolean>
+  /** Models of theirs for other outfits (outfit id → model id); wraps go over their own. */
   skins?: Record<string, string>
   /** Where they come from and what they're like, in a few sentences (shown in their story). */
   bio?: string
-  /** Optional override for held hand prop. */
+  /** What they carry in their hand. */
   prop?: string
   personality: string
   phrase: string
+  /** Dyes of their model by channel, and of what they `wear` by the slot's letter (none: as in the files). */
   colors: Record<string, string>
   house: Record<string, string>
   /** The building they live in (a model id); one of the config's `houses` when not given. */
@@ -116,7 +123,7 @@ export interface Resident {
   furnished?: boolean
   /** Friendship level they last wrote about (hearts). */
   level?: number
-  /** Current outfit id if changed from their default (`villagers:outfits`). */
+  /** The outfit they were told to wear (`villagers:outfits`); one the game no longer has is nothing to them. */
   outfit?: string
   /** Yesterday's gift they loved / what they were helped with: tomorrow's letter. */
   thanks?: string
@@ -282,6 +289,8 @@ export interface Brain {
   activity: string
   /** What to do on arrival: water a flower at, face a point. */
   water?: { x: number; z: number }
+  /** Watering now, the can in hand: the slot of what they held before (null: nothing). */
+  pouring?: { before: number | null }
   face?: { x: number; z: number }
   asleep: boolean
   /** Before their door: it is opening, then they go in. */

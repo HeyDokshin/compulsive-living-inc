@@ -5,13 +5,14 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { Config } from '../../../src/plugins/administration/config'
 import { carve, onChart, onModel, relief, type Land } from '../../../src/plugins/administration/island'
-import { keepSeat, turnTo } from '../../../src/plugins/administration/keeper'
+import { seatKapa } from '../../../src/plugins/administration/keeper'
 import { cellKey, deskShot, HALL_D, HALL_W, planHall, type DeskShot } from '../../../src/plugins/administration/layout'
 import { hello, pageLine } from '../../../src/plugins/administration/reception'
 import '../../../src/plugins/administration/strings'
 import { DressingSchema } from '../../../src/plugins/rooms/dressing'
 import visitors, { type Visitors } from '../../../src/plugins/visitors'
 import { t, type Entity, type PluginApi } from '../../../src/sdk'
+import { turnTo } from '../../../src/shared/seatedKeeper'
 import { setLocale } from '../../../src/engine/i18n/i18n'
 import { repoPath } from '../../helpers/content'
 import { fakeGame, nothing } from '../../helpers/fakeApi'
@@ -83,15 +84,22 @@ describe('Капа at her desk', () => {
     const g = fakeGame()
     const poses: Array<string | null> = []
     const looks: unknown[] = []
-    g.services['characters:pose'] = { set: (_e: Entity, p: string | null) => void poses.push(p), gaze: (_e: Entity, at: unknown) => void looks.push(at) }
+    g.services['characters:pose'] = {
+      set: (_e: Entity, p: string | null) => void poses.push(p),
+      gaze: (_e: Entity, at: unknown) => void looks.push(at),
+      habits: () => {},
+    }
     Object.assign(g.api, {
       systems: { add: () => {} },
       interiors: { current: 'administration:hall', changing: false, roomAt: () => null },
-      render: new Proxy({ three: THREE, models: { voxel: () => new THREE.Group() } }, { get: (o, k) => (k in o ? o[k as never] : nothing) }),
+      render: new Proxy(
+        { three: THREE, models: { voxel: () => new THREE.Group(), breadth: () => null } },
+        { get: (o, k) => (k in o ? o[k as never] : nothing) },
+      ),
     })
     g.load(visitors)
     const people = g.services['visitors:people'] as Visitors
-    const keeper = keepSeat(g.api as unknown as PluginApi, cfg)
+    const keeper = seatKapa(g.api as unknown as PluginApi, cfg)
     const visitor = { x: 7, y: 9, z: 8.5 }
     const run = (seconds: number) => {
       for (let s = 0; s < seconds; s += 0.1) keeper.update(0.1, seat, 9, visitor)
@@ -143,6 +151,7 @@ describe('Капа at her desk', () => {
     const h = hall()
     h.run(0.3)
     const kapa = h.keeper.sitting!
+    expect(h.looks.at(-1)).toBeNull()
     // (on her way: a scene that began in the room walks her to the visitor)
     h.people.there = () => false
     h.people.busy = () => true
@@ -151,6 +160,8 @@ describe('Капа at her desk', () => {
     expect(h.keeper.sitting).toBeNull()
     expect(kapa.transform!.x).toBe(9)
     expect(h.poses.at(-1)).toBeNull()
+    // (and her eyes are her own again, as everyone's: not told to look at nobody)
+    expect(h.looks.at(-1)).toBeUndefined()
     expect(h.kapas()).toHaveLength(1)
   })
 

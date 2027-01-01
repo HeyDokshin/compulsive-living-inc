@@ -40,7 +40,7 @@ export function plantModel(def: ModelDef): VoxelModel {
 
 /** Geometries of models as they are drawn (blocks, soft-edged, round, from shapes, flat pictures, glTF), cached by look. */
 export class ModelGeometries {
-  /** Every geometry made, by the key that names its look (round parts and fur shells keep theirs here too). */
+  /** Every geometry made, by the key that names its look. */
   readonly cache = new Map<string, BufferGeometry>()
   private lodMisses = new Set<string>()
 
@@ -121,8 +121,8 @@ export class ModelGeometries {
     const b = this.host.build
     const style = useSdf ? 'sdf' : round ? 'round' : b.style === 'blocks' ? 'blocks' : def.style
     const surface = this.host.surfaceDetail && style === 'blocks' ? def.surface : undefined
-    // (heads and faces on rigs keep clean skin, as they do from fabrics)
-    const detail = this.host.surfaceDetail && !rigRound && !def.face && (style === 'auto' || style === 'bevel' || !!surface)
+    // (the soft parts of a round rig have no grain of their own)
+    const detail = this.host.surfaceDetail && !rigRound && (style === 'auto' || style === 'bevel' || !!surface)
     const rim = this.host.microBevel && style === 'blocks' && !def.fabric && !def.gloss && !def.glow
     const key = `${id}|${detail ? 'hard' : rim ? 'rim' : ''}|${pivot.join(',')}|${palette ? JSON.stringify(palette) : ''}|${useSdf ? `sdf:${def.sdf!.res ?? 2.2}` : round ? JSON.stringify(round) : `${style},${b.bevel},${b.maxBoxes},${b.merge}`}${this.fabric.key(def)}`
     let geo = this.cache.get(key)

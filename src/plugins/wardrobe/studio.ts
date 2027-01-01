@@ -13,11 +13,26 @@ const R = 3
 
 export interface Studio {
   readonly inside: boolean
+  /** It is night outside: no evening is to be seen by. */
+  readonly dark: boolean
   /** Where one stands on the podium. */
   spot(): { x: number; y: number; z: number }
 }
 
-export function setupStudio(api: PluginApi, colors: { backdropTop: string; backdropBottom: string; floor: string; podium: string; rim: string }): Studio {
+export interface StudioLook {
+  backdropTop: string
+  backdropBottom: string
+  floor: string
+  podium: string
+  rim: string
+  evening: string
+  eveningLight: number
+  lantern: string
+  dusk: number
+}
+
+/** `evening`: the light of an evening is asked for. */
+export function setupStudio(api: PluginApi, colors: StudioLook, evening: () => boolean): Studio {
   const T = api.render.three
   api.interiors.define(STUDIO, { name: 'Ателье', icon: '✂️', echo: 0.2 })
   const inside = () => api.interiors.current === STUDIO
@@ -47,7 +62,8 @@ export function setupStudio(api: PluginApi, colors: { backdropTop: string; backd
     col.set([c.r, c.g, c.b], i * 3)
   }
   backGeo.setAttribute('color', new T.BufferAttribute(col, 3))
-  const back = new T.Mesh(backGeo, api.render.stylize(new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side: T.BackSide })))
+  const backMat = api.render.stylize(new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side: T.BackSide }))
+  const back = new T.Mesh(backGeo, backMat)
   back.position.y = 3.4
   // the open side of the arc faces the camera
   back.rotation.y = yaw + Math.PI - Math.PI * 0.65 // the arc's middle (0.65π) turned to straight behind
@@ -90,11 +106,46 @@ export function setupStudio(api: PluginApi, colors: { backdropTop: string; backd
     group.add(g)
     lanterns.push(g)
   }
+  // an evening: less light, all of it in one colour, and the lanterns lit
+  const DAY = { sky: sky.intensity, key: key.intensity, lantern: lanternMat.color.clone() }
+  const white = new T.Color('#ffffff')
+  const dusk = new T.Color(colors.evening)
+  const lit = new T.Color(colors.lantern)
+  let late = 0
+  let dark = false
+  const light = (dt: number) => {
+    const to = evening() ? 1 : 0
+    if (late === to) return
+    late += Math.max(-dt / colors.dusk, Math.min(dt / colors.dusk, to - late))
+    const left = 1 + (colors.eveningLight - 1) * late
+    sky.intensity = DAY.sky * left
+    key.intensity = DAY.key * left
+    backMat.color.copy(white).lerp(dusk, late)
+    lanternMat.color.copy(DAY.lantern).lerp(lit, late)
+  }
+  // (after the light of a room is set: the engine's 1000, a room's own 1050)
+  api.hooks.tap(
+    'light:adjust',
+    (st) => {
+      const outside = !inside()
+      dark = outside && st.isNight
+      if (!late || dark) return st
+      if (outside) st.background.lerp(dusk, late)
+      const left = 1 + (colors.eveningLight - 1) * late
+      st.sky.lerp(dusk, late)
+      st.ground.lerp(dusk, late)
+      st.ambient *= left
+      st.sunIntensity *= left
+      return st
+    },
+    { priority: 1100 },
+  )
   let time = 0
   api.systems.add({
     id: 'studio',
     phase: 'render',
     run: ({ dt }) => {
+      light(dt)
       if (!group.visible) return
       time += dt
       lanterns.forEach((g, i) => (g.rotation.z = Math.sin(time * 0.8 + i * 1.7) * 0.05))
@@ -119,6 +170,9 @@ export function setupStudio(api: PluginApi, colors: { backdropTop: string; backd
   return {
     get inside() {
       return inside()
+    },
+    get dark() {
+      return dark
     },
     spot: () => {
       const o = center()

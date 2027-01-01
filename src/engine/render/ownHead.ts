@@ -2,9 +2,8 @@
  * The view from the eyes has a body: whoever the camera follows is drawn without the head the camera is in, and still
  * casts a shadow with one. Where the eyes are comes from the head itself, so they sit, climb and duck with it.
  */
-import { Vector3, type Object3D } from 'three'
+import { Vector3, type Material, type Mesh, type Object3D } from 'three'
 import type { EngineConfig } from '../engineConfig'
-import { Shown } from './shownIn'
 
 /** The view from the eyes is so far blended in when the head goes: the camera is about to be inside it. */
 export const HEAD_GOES = 0.9
@@ -55,26 +54,39 @@ export class OwnEyes {
   }
 }
 
-/** Whose head is not drawn now. */
+/** A material of a thing on the head, its wearer's own (`wornThing`): out of the picture and back, its shadow stays. */
+function out(m: Material): void {
+  if (!m.colorWrite) return
+  m.userData.deep = m.depthWrite
+  m.colorWrite = m.depthWrite = false
+}
+function back(m: Material): void {
+  if (m.colorWrite) return
+  m.colorWrite = true
+  m.depthWrite = m.userData.deep as boolean
+}
+const each = (to: (m: Material) => void) => (o: Object3D) => {
+  const { isMesh, material } = o as Mesh
+  if (!isMesh) return
+  if (Array.isArray(material)) material.forEach(to)
+  else to(material)
+}
+const thingsOut = each(out)
+const thingsBack = each(back)
+
+/** Whose head is not drawn now, nor what is worn on it: a hat's brim would hang before the eyes. */
 export class HiddenHead {
   private of: Object3D | null = null
 
-  /** Every frame, after the views were put into their drawings: hide this one's (null: nobody's). */
+  /** Every frame: hide this one's (null: nobody's). */
   hide(view: Object3D | null): void {
-    if (this.of && this.of !== view) this.set(this.of, true)
+    const was = this.of && this.of !== view ? ownHead(this.of) : undefined
+    was?.show(true)
+    was?.bone.traverse(thingsBack)
     this.of = view
-    if (view) this.set(view, false)
+    const head = view ? ownHead(view) : undefined
+    head?.show(false)
+    // (every frame: the model of a thing may come later than its wearer)
+    head?.bone.traverse(thingsOut)
   }
-
-  private set(view: Object3D, on: boolean): void {
-    ownHead(view)?.show(on)
-    if (!view.userData.rig) return
-    // (one made of parts: its head with all it wears goes into the shadows' drawing only, and back with the next look at the view)
-    if (on) view.userData.shown = undefined
-    else view.getObjectByName('head')?.traverse(onlyShadow)
-  }
-}
-
-function onlyShadow(o: Object3D): void {
-  o.layers.mask = Shown.Shadow
 }

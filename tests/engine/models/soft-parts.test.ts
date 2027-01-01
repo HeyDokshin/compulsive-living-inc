@@ -1,8 +1,12 @@
 /** Ears, tails, bags and hems: which of the body goes with them, and how they trail behind it. */
 import { Bone, BufferAttribute, BufferGeometry, Group, Matrix4, MeshBasicMaterial, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { addSoftBones, softShare, type SoftPart } from '../../../src/engine/models/softParts'
 import { SoftMotion } from '../../../src/engine/models/softMotion'
+import type { Blending } from '../../../src/engine/models/skinnedTypes'
+import { gustWave, WIND_DIR } from '../../../src/engine/render/wind'
+import { cast, EVERYONE } from '../../helpers/cast'
+import { modelsOf, PACKS } from '../../helpers/models'
 
 const ear: SoftPart = { bone: 'head', from: [0, 1, 0], to: [0, 2, 0], size: [0.2, 0.2, 0.1], mirror: false, ramp: 0.5, edge: 0.3, freq: 3, damp: 0.3, most: 25 }
 
@@ -145,4 +149,113 @@ describe('how it moves', () => {
     step(1 / 60)
     for (let i = 0; i < 5; i++) expect(step(1 / 60, 3 / 60)).toBe(0)
   })
+})
+
+describe('in the wind', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  type Wind = Pick<Blending, 'windX' | 'windZ' | 'windTime' | 'windWave'>
+  /** A wind of this strength; without `depth` it blows evenly. */
+  const blowing = (strength: number, depth = 0): Wind => ({
+    windX: WIND_DIR[0] * strength,
+    windZ: WIND_DIR[1] * strength,
+    windTime: 0,
+    windWave: gustWave(22, 5, depth),
+  })
+  /** An ear in a wind for some seconds: how far it is bent at each frame (degrees), and which way its end went. */
+  function stand(wind: Wind | undefined, seconds: number, part = ear, walks = false) {
+    const { scene } = figure()
+    const [hung] = addSoftBones(scene, [part])
+    const motion = new SoftMotion(scene, [hung!])
+    const rest = hung!.object.quaternion.clone()
+    const tip = () => hung!.object.localToWorld(hung!.tip.clone().applyQuaternion(rest.clone().invert()))
+    scene.updateMatrixWorld(true)
+    const from = tip()
+    const bends: number[] = []
+    for (let i = 0; i < seconds * 60; i++) {
+      if (walks && i < 20) scene.position.x += 3 / 60
+      if (wind) wind.windTime = i / 60
+      motion.update(1 / 60, 1, 1, wind)
+      bends.push((hung!.object.quaternion.angleTo(rest) * 180) / Math.PI)
+    }
+    scene.updateMatrixWorld(true)
+    return { bends, last: bends.at(-1)!, went: tip().sub(from) }
+  }
+
+  it('of a light breeze an ear leans the way it blows, by two to eight degrees', () => {
+    const { last, went } = stand(blowing(1), 3)
+    expect(last).toBeGreaterThan(2)
+    expect(last).toBeLessThan(8)
+    went.y = 0
+    expect(went.normalize().dot(new Vector3(WIND_DIR[0], 0, WIND_DIR[1]))).toBeGreaterThan(0.99)
+  })
+
+  it('an ear leans more in a gust than in a lull, and in no storm past its limit', () => {
+    const { bends } = stand(blowing(1, 0.7), 20)
+    const settled = bends.slice(60)
+    expect(Math.max(...settled)).toBeGreaterThan(2 * Math.min(...settled))
+    for (const most of [5, 12, 25]) for (const bend of stand(blowing(8, 1), 10, { ...ear, most }).bends) expect(bend).toBeLessThanOrEqual(most)
+  })
+
+  it('without any it moves as it did before there was wind', () => {
+    // (measured before)
+    const was = [0.31825707380700907, 1.2788470465010042, 0.2591850175377838, 0.015321975627357943]
+    for (const wind of [undefined, blowing(0, 0.7)]) {
+      const { bends } = stand(wind, 40 / 60, ear, true)
+      was.forEach((bend, i) => expect(Math.abs(bends[i * 10 + 9]! - bend)).toBeLessThan(1e-6))
+    }
+  })
+
+  it("everyone's ears lean by two to eight degrees, whatever they are made of", async () => {
+    const actors = await cast(EVERYONE, true, 1, { ...blowing(1), idleRate: 0, breath: 0, glance: 0, sway: 0, lively: 0 })
+    const models = new Map(PACKS.flatMap((pack) => modelsOf(pack).map((m) => [m.id, m] as const)))
+    let ears = 0
+    for (const { id, play, lib, bones, points } of actors) {
+      const soft = bones.filter((b) => b.name.startsWith('soft') && b.parent?.name === 'spine005')
+      const { windX, windZ } = lib.blending
+      const turns = () => soft.map((b) => b.quaternion.clone())
+      /** The middle of the skin an ear carries. */
+      const middles = () =>
+        soft.map((b) => {
+          const own = points((name) => name === b.name)
+          return own.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(Math.max(1, own.length))
+        })
+      Object.assign(lib.blending, { windX: 0, windZ: 0 })
+      play(4)
+      const [calm, stood] = [turns(), middles()]
+      Object.assign(lib.blending, { windX, windZ })
+      play(4)
+      const bends = turns().map((q, i) => (q.angleTo(calm[i]!) * 180) / Math.PI)
+      // (a person's ears are there for the sun alone, and are made not to move)
+      if (!models.get(id)!.skinned!.soft?.some((p) => p.bone === 'spine005' && p.most > 0)) continue
+      // (of a pair the one that points where the wind blows anyway hardly bends)
+      expect(Math.max(...bends), id).toBeGreaterThan(2)
+      expect(Math.max(...bends), id).toBeLessThan(8)
+      // …and whichever does, does it with the wind
+      middles().forEach((now, i) => {
+        const went = now.sub(stood[i]!)
+        if (bends[i]! > 1) expect(went.x * WIND_DIR[0] + went.z * WIND_DIR[1], `${id}, ear ${i}`).toBeGreaterThan(0)
+      })
+      ears += bends.length
+    }
+    expect(ears).toBeGreaterThan(20)
+  }, 60_000)
+})
+
+it.each([false, true])('the magnifier on a cord before a cardigan swings whole, and leaves the cardigan behind it where it is (light: %s)', async (light) => {
+  const [mira] = await cast(['museum:mira'], light)
+  const { position, skinIndex, skinWeight } = mira!.skin.geometry.attributes
+  const lens = mira!.skin.skeleton.bones.findIndex((b) => b.name.startsWith('soft') && b.parent?.name === 'spine003')
+  const [ring, coat]: [number[], number[]] = [[], []]
+  for (let i = 0; i < position!.count; i++) {
+    const [x, y, z] = [position!.getX(i), position!.getY(i), position!.getZ(i)]
+    if (Math.abs(x) > 0.07 || y < 0.6 || y > 0.8) continue
+    let share = 0
+    for (let c = 0; c < 4; c++) if (skinIndex!.getComponent(i, c) === lens) share += skinWeight!.getComponent(i, c)
+    // (the ring leans forward: it is before this line, the cardigan behind it)
+    ;(y > 0.72 && z > 0.366 - 0.45 * (y - 0.74) ? ring : coat).push(share)
+  }
+  expect(ring.length).toBeGreaterThan(20)
+  expect(coat.length).toBeGreaterThan(5)
+  expect(Math.min(...ring)).toBeGreaterThan(0.8)
+  expect(Math.max(...coat)).toBeLessThan(0.1)
 })

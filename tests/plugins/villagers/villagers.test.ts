@@ -134,13 +134,13 @@ describe('conversations with a choice', () => {
 })
 
 describe('the day a villager wakes up to', () => {
-  const opts = { moods: { 'm:calm': 3, 'm:merry': 1 }, wardrobe: ['o:own', 'o:b', 'o:c'], changeChance: 0.5, seed: 7 }
-  const v = { id: 'v:x', outfit: 'o:own' }
+  const opts = { moods: { 'm:calm': 3, 'm:merry': 1 }, wardrobe: ['o:b', 'o:c'], changeChance: 0.5, seed: 7 }
+  const v = { id: 'v:x' }
   it('is the same all that day, also when one comes back to it', () => {
     const days = Array.from({ length: 60 }, (_, day) => dayLook(v, { ...opts, day }))
     expect(Array.from({ length: 60 }, (_, day) => dayLook(v, { ...opts, day }))).toEqual(days)
     expect(new Set(days.map((d) => d.mood))).toEqual(new Set(['m:calm', 'm:merry']))
-    // now and then other clothes, never "changed" into one's own
+    // now and then other clothes
     const worn = days.map((d) => d.outfit)
     expect(new Set(worn)).toEqual(new Set([undefined, 'o:b', 'o:c']))
     expect(days.filter((d) => d.mood === 'm:calm').length).toBeGreaterThan(days.filter((d) => d.mood === 'm:merry').length)

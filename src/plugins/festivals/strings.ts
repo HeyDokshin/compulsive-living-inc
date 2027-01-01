@@ -71,7 +71,7 @@ registerStrings('ru', {
   'fest.wl.s.lighting.4': '[love] На моём айсберге говорят: огонёк, зажжённый вдвоём, светит всю зиму.',
   'fest.wl.s.lighting.5': '[happy] Вечером по острову стоят фонари — зажги их, если захочешь. А над снегом летают снежные светлячки: их ловят сачком, пип!',
   'fest.wl.letter':
-    '{player}, привет с парома! Я плыву домой и всё ещё вижу огни твоего острова. Оставляю тебе снимок на память: я на нём в парадной ушанке. До следующей зимы, пип! Пип.',
+    '{player}, привет с парома! Я плыву домой и всё ещё вижу огни твоего острова. Оставляю тебе снимок на память: я на нём в полосатой шапке с помпоном. До следующей зимы, пип! Пип.',
   'fest.wl.l.chat.1': '[happy] Фонарь у моей двери горит до сих пор. Спасибо вам с Пип!',
   'fest.wl.l.chat.2': '[joy] «Зимние огни» в этом году удались. Даже мёрзнуть было некогда.',
   'fest.wl.l.chat.3': '[thinking] С площади в тот вечер было видно каждый дом. Давно остров так не светился.',
@@ -84,8 +84,8 @@ registerStrings('ru', {
   'fest.item.garland.about': 'Высохла первой из всего ящика. Четыре цвета, ни одной перегоревшей лампочки.',
   'fest.item.snow_globe': 'Снежный шар',
   'fest.item.snow_globe.about': 'Внутри ёлочка со звездой. Снег в нём идёт, даже когда на острове лето.',
-  'fest.item.pip_photo': 'Снимок Пип в ушанке',
-  'fest.item.pip_photo.about': 'Пип в парадной красной ушанке машет с парома. На обороте: «До следующей зимы!»',
+  'fest.item.pip_photo': 'Снимок Пип в шапке с помпоном',
+  'fest.item.pip_photo.about': 'Пип в полосатой шапке с помпоном машет с заснеженной площади, а позади потрескивает костёр. На обороте: «До следующей зимы!»',
   'fest.item.spiced_tea': 'Пряный чай',
 })
 
@@ -156,7 +156,7 @@ registerStrings('en', {
   'fest.wl.s.lighting.5':
     '[happy] In the evening lanterns stand around the island — light them if you like. And snow lights drift over the snow: catch them with a net, pip!',
   'fest.wl.letter':
-    '{player}, hello from the ferry! I am sailing home and can still see the lights of your island. Here is a photo to remember me by: I am wearing my best hat with ear flaps. Until next winter, pip! Pip.',
+    '{player}, hello from the ferry! I am sailing home and can still see the lights of your island. Here is a photo to remember me by: I am wearing my striped bobble hat. Until next winter, pip! Pip.',
   'fest.wl.l.chat.1': '[happy] The lantern by my door is still burning. Thank you, and thank Pip!',
   'fest.wl.l.chat.2': '[joy] Winter Lights turned out well this year. There was no time to feel the cold.',
   'fest.wl.l.chat.3': '[thinking] You could see every house from the plaza that evening. The island has not glowed like that in a long time.',
@@ -168,8 +168,9 @@ registerStrings('en', {
   'fest.item.garland.about': 'The first thing in the crate to dry. Four colours and not one dead bulb.',
   'fest.item.snow_globe': 'Snow globe',
   'fest.item.snow_globe.about': 'A little fir with a star inside. It snows in there even when it is summer on the island.',
-  'fest.item.pip_photo': 'Photo of Pip in her hat',
-  'fest.item.pip_photo.about': 'Pip in her best red hat with ear flaps, waving from the ferry. On the back: “Until next winter!”',
+  'fest.item.pip_photo': 'Photo of Pip in her bobble hat',
+  'fest.item.pip_photo.about':
+    'Pip in her striped bobble hat, waving from the snowy plaza while the bonfire crackles behind her. On the back: “Until next winter!”',
   'fest.item.spiced_tea': 'Spiced tea',
 })
 
@@ -307,7 +308,8 @@ registerStrings('ru', {
   'fest.item.birdhouse': 'Скворечник',
   'fest.item.birdhouse.about': 'С красной крышей и жёрдочкой. Жильцы обещали быть к весне.',
   'fest.item.myata_photo': 'Снимок Мяты в платье',
-  'fest.item.myata_photo.about': 'Мята в зелёном праздничном платье у пустой тележки. На обороте: «Хвали почаще!»',
+  'fest.item.myata_photo.about':
+    'Мята в зелёном праздничном платье машет посреди цветущей поляны, и один цветок уже у неё за ухом. На обороте: «Хвали почаще!»',
   'fest.item.bloom_salad': 'Салат первоцветов',
   'fest.item.paper_boat': 'Бумажный кораблик',
   'fest.item.paper_boat.about': 'Рецепт Плёса. Со свечкой на мачте — чтобы и в темноте знал дорогу.',
@@ -329,7 +331,7 @@ registerStrings('ru', {
   'fest.item.scarecrow': 'Нарядное пугало',
   'fest.item.scarecrow.about': 'В шляпе, шарфе и синем кафтане. Птицы его не боятся, а здороваются.',
   'fest.item.koritsa_photo': 'Снимок Корицы в фартуке',
-  'fest.item.koritsa_photo.about': 'Корица в парадном фартуке с пирогом размером с колесо. На обороте: «Береги сноп!»',
+  'fest.item.koritsa_photo.about': 'Корица в парадном фартуке машет от костра, а деревья за ней золотые, как корочка пирога. На обороте: «Береги сноп!»',
   'fest.item.harvest_pie': 'Пирог урожая',
 })
 
@@ -466,7 +468,8 @@ registerStrings('en', {
   'fest.item.birdhouse': 'Birdhouse',
   'fest.item.birdhouse.about': 'With a red roof and a perch. The tenants promised to arrive by spring.',
   'fest.item.myata_photo': 'Photo of Myata in her dress',
-  'fest.item.myata_photo.about': 'Myata in her green festival dress beside the empty cart. On the back: “Praise them often!”',
+  'fest.item.myata_photo.about':
+    'Myata in her green festival dress, waving from a meadow in bloom, with one flower already behind her ear. On the back: “Praise them often!”',
   'fest.item.bloom_salad': 'First-bloom salad',
   'fest.item.paper_boat': 'Paper boat',
   'fest.item.paper_boat.about': 'Plyos’s recipe. With a candle on the mast, so it knows the way in the dark too.',
@@ -488,6 +491,7 @@ registerStrings('en', {
   'fest.item.scarecrow': 'Well-dressed scarecrow',
   'fest.item.scarecrow.about': 'In a hat, a scarf and a blue coat. The birds are not afraid of it; they say hello.',
   'fest.item.koritsa_photo': 'Photo of Koritsa in her apron',
-  'fest.item.koritsa_photo.about': 'Koritsa in her best apron with a pie the size of a cartwheel. On the back: “Look after the sheaf!”',
+  'fest.item.koritsa_photo.about':
+    'Koritsa in her best apron, waving by the bonfire, the trees behind her as golden as a pie crust. On the back: “Look after the sheaf!”',
   'fest.item.harvest_pie': 'Harvest pie',
 })

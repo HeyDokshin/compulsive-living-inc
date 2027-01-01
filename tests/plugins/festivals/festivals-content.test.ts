@@ -32,7 +32,7 @@ let recipes: Array<{ id: string; piece?: string }> = []
 let dishes: Array<{ id: string; learn: string }> = []
 let tags: Record<string, string[]> = {}
 let events: Array<{ id: string; season?: string; prep?: number; guest?: string; hours?: [number, number] }> = []
-let guests: Array<{ id: string; head: string }> = []
+let guests: Array<{ id: string; skin: string }> = []
 beforeAll(() => {
   arcs = entries<unknown>(`${DIR}/festivals.arcs.json5`).map((a) => ArcSchema.parse(a) as ArcDef)
   steps = entries<unknown>(`${DIR}/festivals.steps.json5`).map((s) => StepSchema.parse(s) as FestStepDef)
@@ -116,7 +116,7 @@ describe.each(FESTIVALS)('$event', (fest) => {
     const event = events.find((e) => e.id === arc.event)
     expect(event).toMatchObject({ season: fest.season, prep: 7, guest: fest.guest })
     const guest = guests.find((g) => g.id === fest.guest)!
-    expect(idsOf('models.json5').has(guest.head)).toBe(true)
+    expect(idsOf('models.json5').has(guest.skin)).toBe(true)
     // its activities are out while the guest is on the plaza
     const [from, to] = arc.hours ?? [17, 24]
     expect(from).toBeGreaterThanOrEqual(event!.hours![0])
@@ -214,5 +214,25 @@ describe('the festivals’ words', () => {
       expect(t(k), k).not.toBe(k)
       expect(/[а-яё]/i.test(t(k)), k).toBe(false)
     }
+  })
+
+  it('Pip is a girl in a striped bobble hat, in Russian and in English', () => {
+    const words = [
+      'src/plugins/festivals/strings.ts',
+      'src/plugins/events/events.en.json',
+      'content/events/events.calendar.json5',
+      'content/events/events.guests.json5',
+    ]
+    const lines = words.flatMap((path) => repoText(path).split('\n'))
+    expect(lines.filter((l) => /ушанк|ushanka|ear flaps/i.test(l))).toEqual([])
+    expect(lines.filter((l) => /Пип (привёз|приехал|оставил|принёс)(?![а-яё])/.test(l))).toEqual([])
+    for (const [locale, hat] of [
+      ['ru', /шапке с помпоном/],
+      ['en', /bobble hat/],
+    ] as const) {
+      setLocale(locale)
+      for (const k of ['fest.wl.letter', 'fest.item.pip_photo', 'fest.item.pip_photo.about']) expect(t(k), k).toMatch(hat)
+    }
+    expect(t('fest.item.pip_photo')).toBe('Photo of Pip in her bobble hat')
   })
 })

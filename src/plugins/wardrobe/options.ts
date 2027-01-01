@@ -1,161 +1,167 @@
-/** What there is to choose from in the atelier: the entries of `wardrobe:options`, and how its pages lay them out. */
-import { z, type RegistryEntry } from '@sdk'
+/** What there is to choose from in the atelier: the entries of `wardrobe:options`, and what of it there is here (the pages: `pages.ts`). */
+import { Dye, PATCHES, WEAR, z, type BuildLimits, type FaceAllows, type MarkDef, type ModelDef, type Patch, type RegistryEntry, type WearSlot } from '@sdk'
 
-export type FaceStyle = Record<string, string | number | boolean>
+const Entry = { id: z.string(), tags: z.array(z.string()).optional() }
+const Kind = z.enum(['people', 'animals'])
+/** Heads go from people to people and from animals to animals. */
+export type Kind = z.infer<typeof Kind>
+export const OptionSchema = z.discriminatedUnion('kind', [
+  /** A ready-made character: a skinned model, `of` people or animals. */
+  z.looseObject({
+    ...Entry,
+    kind: z.literal('look'),
+    name: z.string(),
+    skin: z.string(),
+    of: Kind.default('people'),
+    /** The colours it comes in, by channel, where they are not those of its file (a neighbour has it too). */
+    palette: z.record(z.string(), Dye).default({}),
+    /** What its channels are called, where that is not what the page calls them. */
+    names: z.record(z.string(), z.string()).default({}),
+  }),
+  /** A colour for a channel (`h` hair, `s` skin, `e` eyes, `t` `u` `p` `o` clothes, `a` a hat or a scarf of the body's own, and all that is put on; `patch`: a patch; `mark`: what is drawn on a face); `fur`: for fur of that channel, and nothing else. */
+  z.looseObject({ ...Entry, kind: z.literal('color'), channel: z.string(), color: z.string(), fur: z.boolean().default(false) }),
+  /** A thing put on, in its slot; without a model: nothing there. `for`: only they can wear it. */
+  z.looseObject({
+    ...Entry,
+    kind: z.literal('thing'),
+    name: z.string(),
+    slot: z.enum(Object.keys(WEAR) as [WearSlot, ...WearSlot[]]),
+    model: z.string().optional(),
+    for: Kind.optional(),
+  }),
+])
+export type WardrobeOption = RegistryEntry & z.infer<typeof OptionSchema>
+export type Look = Extract<WardrobeOption, { kind: 'look' }>
+export type Thing = Extract<WardrobeOption, { kind: 'thing' }>
 
-export interface WardrobeOption extends RegistryEntry {
-  kind: 'style' | 'color' | 'face' | 'look'
-  name?: string
-  /** style: rig part to swap and the model to put there (or `slot` + `parts` for multi-part garments) */
-  part?: string
-  model?: string
-  slot?: string
-  /** color: palette channel and value */
-  channel?: string
-  color?: string
-  /** face: which group (eyes, gap, brows, blush, mouth) and the face style it sets */
-  group?: string
-  style?: FaceStyle
-  /** look / multi-part style: parts to apply at once */
-  parts?: Record<string, string>
-  palette?: Record<string, string>
-  face?: FaceStyle
-  /** look: a skinned model worn instead of the rig; '' = the rig, dressed by its parts */
-  skin?: string
+/** Slots that are one place on the body: what is put on there takes the place of what was. */
+export const PLACES: ReadonlyArray<readonly WearSlot[]> = [['hat'], ['glasses'], ['ears'], ['wrap', 'neck'], ['bag', 'back']]
+export const placeOf = (slot: WearSlot) => PLACES.find((slots) => slots.includes(slot))!
+
+/** What of a character put together (a body, and the head on it) can be changed. */
+export interface Body {
+  readonly kind: Kind
+  /** The colours of the files, by the channels that dye them. */
+  readonly colors: Readonly<Record<string, string>>
+  /** The colours it comes in: those of the files, but for what is said of its looks. */
+  readonly ready: Readonly<Record<string, string>>
+  /** Whose each channel is: the character the head is of, or the one the body is of. */
+  readonly from: Readonly<Record<string, string>>
+  /** The channels that are fur. */
+  readonly fur: ReadonlySet<string>
+  readonly names: Readonly<Record<string, string>>
+  /** Where things can be put on it (none where one of its own is in the file). */
+  readonly slots: readonly WearSlot[]
+  /** Where a patch can be sewn on its clothes. */
+  readonly patches: readonly Patch[]
+  /** How far its build and its face go, and what of the face can be another; null: nothing of it can. */
+  readonly limits: BuildLimits | null
+  readonly allows: FaceAllows | null
+  /** So many lashes to an eye it is made with. */
+  readonly lashes: number
+  /** What can be drawn on its face, in the order it is offered. */
+  readonly marks: readonly MarkDef[]
 }
 
-const Face = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
-export const OptionSchema = z.looseObject({
-  id: z.string(),
-  tags: z.array(z.string()).optional(),
-  kind: z.enum(['style', 'color', 'face', 'look']),
-  name: z.string().optional(),
-  part: z.string().optional(),
-  model: z.string().optional(),
-  slot: z.string().optional(),
-  channel: z.string().optional(),
-  color: z.string().optional(),
-  group: z.string().optional(),
-  style: Face.optional(),
-  parts: z.record(z.string(), z.string()).optional(),
-  palette: z.record(z.string(), z.string()).optional(),
-  face: Face.optional(),
-  skin: z.string().optional(),
-})
+/** The channels of a trunk: whatever of them comes up to a head (a hood, a collar) stays when that goes. */
+const TRUNK = ['t', 'u', 'p', 'o']
+const ON_HEAD: readonly WearSlot[] = ['hat', 'glasses', 'ears']
+/** What reaches so far over or under the neck (the file's units) is of the head, or of the body. */
+const NEAR_NECK = 0.12
 
-/** Palette channels, and what each colours. */
-export const CHANNELS: Record<string, string> = {
-  h: 'Цвет волос и бороды',
-  s: 'Кожа',
-  e: 'Цвет глаз',
-  t: 'Свитер / рубашка',
-  u: 'Пальто / фартук / комбинезон',
-  a: 'Шапка / шарф / сумка',
-  p: 'Брюки',
-  o: 'Обувь',
-}
-export const SLOTS = ['hat', 'glasses', 'facial', 'top', 'outer', 'neck', 'bag', 'shoes']
-/** The rig's own parts, where nothing was chosen. */
-export const SLOT_DEFAULTS: Record<string, string> = {
-  head: 'core:chibi_head',
-  hat: 'none',
-  glasses: 'none',
-  facial: 'none',
-  top: 'core:chibi_top',
-  outer: 'none',
-  neck: 'none',
-  bag: 'core:chibi_backpack',
-  armL: 'core:chibi_arm',
-  armR: 'core:chibi_arm',
-  shoeL: 'core:chibi_shoes',
-  shoeR: 'core:chibi_shoes',
-}
-export const FACE_GROUPS = ['eyes', 'gap', 'brows', 'blush', 'mouth']
-/** What a face looks like when the character hasn't chosen (the head's own style). */
-export const FACE_DEFAULTS: FaceStyle = { eyeSize: 0.8, lids: 0, eyeGap: 1.5, brows: true, blush: '#ff98ad', mouthWide: 1 }
-
-/** Which garment of `clothing` a dyed channel colours too. */
-export const GARMENTS: ReadonlyArray<{ channel: string; parts: readonly string[] }> = [
-  { channel: 't', parts: ['top'] },
-  { channel: 'u', parts: ['outer'] },
-  { channel: 'p', parts: ['legL', 'legR'] },
-  { channel: 'o', parts: ['shoeL', 'shoeR'] },
-  { channel: 'a', parts: ['bag'] },
-  { channel: 'a', parts: ['neck'] },
-  { channel: 'a', parts: ['hat'] },
-  { channel: 'a', parts: ['glasses'] },
-]
-
-/** What a picture of a choice shows of the character. */
-export type Shot = 'face' | 'features' | 'bust' | 'whole' | 'legs' | 'back'
-
-/** A list on a page: a slot of the rig, a group of the face, or a colour shown on the character. */
-interface Rack {
-  slot?: string
-  group?: string
-  tint?: string
-  of: Shot
-  /** Its own name, when there are several on the page. */
-  name?: string
-}
-export interface Section {
-  id: string
-  name: string
-  racks: Rack[]
-  /** The colour chosen under it. */
-  color?: string
-  /** What of the clothes can be woven and finished another way. */
-  fabric?: readonly string[]
+type Skinned = NonNullable<ModelDef['skinned']>
+/** The channels to be seen on the head of a character, and on the body under it. */
+function sides({ neck, surfaces = [] }: Skinned): { head: Set<string>; body: Set<string> } {
+  const level = neck ? neck.ring.reduce((sum, [, y]) => sum + y, 0) / neck.ring.length : 0
+  const head = new Set<string>()
+  const body = new Set<string>()
+  for (const { dye, from = -Infinity, to = Infinity } of surfaces) {
+    if (!dye) continue
+    if (!TRUNK.includes(dye) && to > level + NEAR_NECK) head.add(dye)
+    if (!neck || from < level - NEAR_NECK || TRUNK.includes(dye)) body.add(dye)
+  }
+  return { head, body }
 }
 
-export type Page = 'me' | 'hair' | 'face' | 'clothes'
-export const PAGES: ReadonlyArray<{ id: Page; name: string; sections: Section[] }> = [
-  { id: 'me', name: 'Облик', sections: [] },
-  {
-    id: 'hair',
-    name: 'Причёска',
-    sections: [
-      { id: 'head', name: 'Стрижка', racks: [{ slot: 'head', of: 'face' }], color: 'h' },
-      { id: 'hat', name: 'Головной убор', racks: [{ slot: 'hat', of: 'face' }], color: 'a', fabric: ['hat'] },
-      { id: 'facial', name: 'Усы и борода', racks: [{ slot: 'facial', of: 'face' }], color: 'h' },
-    ],
-  },
-  {
-    id: 'face',
-    name: 'Лицо',
-    sections: [
-      {
-        id: 'eyes',
-        name: 'Глаза',
-        racks: [
-          { group: 'eyes', of: 'features' },
-          { group: 'gap', of: 'features', name: 'Посадка глаз' },
-        ],
-        color: 'e',
-      },
-      {
-        id: 'features',
-        name: 'Черты',
-        racks: [
-          { group: 'mouth', of: 'features', name: 'Улыбка' },
-          { group: 'brows', of: 'features', name: 'Брови' },
-          { group: 'blush', of: 'features', name: 'Румянец' },
-        ],
-      },
-      { id: 'glasses', name: 'Очки', racks: [{ slot: 'glasses', of: 'face' }], color: 'a', fabric: ['glasses'] },
-      { id: 'skin', name: 'Кожа', racks: [{ tint: 's', of: 'face' }] },
-    ],
-  },
-  {
-    id: 'clothes',
-    name: 'Одежда',
-    sections: [
-      { id: 'top', name: 'Верх', racks: [{ slot: 'top', of: 'bust' }], color: 't', fabric: ['top'] },
-      { id: 'outer', name: 'Пальто', racks: [{ slot: 'outer', of: 'bust' }], color: 'u', fabric: ['outer'] },
-      { id: 'neck', name: 'Шарф', racks: [{ slot: 'neck', of: 'bust' }], color: 'a', fabric: ['neck'] },
-      { id: 'bag', name: 'Сумка', racks: [{ slot: 'bag', of: 'back' }], color: 'a', fabric: ['bag'] },
-      { id: 'legs', name: 'Брюки', racks: [{ tint: 'p', of: 'legs' }], fabric: ['legL', 'legR'] },
-      { id: 'shoes', name: 'Обувь', racks: [{ slot: 'shoes', of: 'legs' }], color: 'o', fabric: ['shoeL', 'shoeR'] },
-    ],
-  },
-]
+/** What there is to dress in: all that is offered and has its model here. */
+export interface Stock {
+  readonly options: readonly WardrobeOption[]
+  readonly looks: readonly Look[]
+  bodyOf(skin: string, head?: string): Body
+  /** Whose heads can be on this body, its own first. */
+  headsOf(skin: string): readonly string[]
+  /** Is there a place on it for this thing, and is it for them? */
+  wears(body: Body, thing: Thing): boolean
+}
+
+export interface Models {
+  get(id: string): ModelDef | undefined
+  /** Whose heads a body takes, its own not among them. */
+  headsFor(id: string): readonly string[]
+  /** What of a head's face can be another, how far a body goes, and all marks there are (`api.render.models`). */
+  faceAllows(id: string): FaceAllows | null
+  buildLimits(id: string): BuildLimits | null
+  readonly marks: readonly MarkDef[]
+}
+
+export function stockOf(all: readonly WardrobeOption[], models: Models): Stock {
+  const has = (o: WardrobeOption) => o.kind === 'color' || (o.kind === 'look' ? !!models.get(o.skin)?.skinned : !o.model || !!models.get(o.model))
+  const options = all.filter(has)
+  const looks = options.filter((o) => o.kind === 'look')
+  const named = models.marks.filter((m) => m.name)
+  const lookOf = (skin: string) => looks.find((o) => o.skin === skin)
+  const headsOf = (skin: string) => {
+    const kind = lookOf(skin)?.of
+    const taken = models.headsFor(skin)
+    return [skin, ...looks.flatMap((o) => (o.of === kind && o.skin !== skin && taken.includes(o.skin) ? [o.skin] : []))]
+  }
+  return {
+    options,
+    looks,
+    headsOf,
+    wears: ({ kind, slots }, thing) => slots.includes(thing.slot) && (thing.for ?? kind) === kind,
+    bodyOf(skin, head = skin) {
+      const colors: Record<string, string> = {}
+      const ready: Record<string, string> = {}
+      const from: Record<string, string> = {}
+      const names: Record<string, string> = {}
+      const fur = new Set<string>()
+      const add = (channel: string, color: string, of: string, furry = false) => {
+        if (channel in colors) return
+        colors[channel] = color
+        ready[channel] = lookOf(of)?.palette[channel] ?? color
+        from[channel] = of
+        if (furry) fur.add(channel)
+        const name = lookOf(of)?.names[channel]
+        if (name) names[channel] = name
+      }
+      const top = models.get(head)?.skinned
+      const trunk = models.get(skin)?.skinned
+      const { eyes } = top ?? {}
+      if (eyes?.drawn) add('e', eyes.iris ?? eyes.color, head)
+      const addAll = (def: Skinned | undefined, side: 'head' | 'body', of: string) => {
+        const seen = def && sides(def)[side]
+        for (const s of def?.surfaces ?? []) if (s.dye && seen!.has(s.dye)) add(s.dye, s.color, of, s.is === 'fur')
+      }
+      addAll(top, 'head', head)
+      addAll(trunk, 'body', skin)
+      const slotsOf = (def: Skinned | undefined, onHead: boolean) =>
+        (def?.attachment ?? []).flatMap((fit) => (!fit.own && ON_HEAD.includes(fit.slot) === onHead ? [fit.slot] : []))
+      const allows = models.faceAllows(head)
+      return {
+        kind: lookOf(head)?.of ?? 'people',
+        colors,
+        ready,
+        from,
+        fur,
+        names,
+        slots: [...slotsOf(top, true), ...slotsOf(trunk, false)],
+        patches: PATCHES.filter((p) => trunk?.patches?.[p]),
+        limits: models.buildLimits(skin),
+        allows,
+        lashes: eyes?.lashes ?? 0,
+        marks: allows?.marks ? named.filter((m) => m.color !== 'skin' || allows.pale) : [],
+      }
+    },
+  }
+}

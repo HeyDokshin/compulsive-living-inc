@@ -1,0 +1,132 @@
+{
+  "gameVersion": "0.99.0",
+  "components": {
+    "model": 5
+  },
+  "hero": {
+    "shape": "skinned",
+    "size": [1, 1, 1],
+    "color": "#fff",
+    "anchor": "bottom",
+    "ref": "player:curly",
+    "head": "player:boy",
+    "palette": {
+      "h": "#8fd3c0",
+      "t": "#a8323c"
+    },
+    "clothing": {
+      "t": {
+        "quality": "patterned",
+        "color": "#a8323c",
+        "pattern": "dots",
+        "weave": "rib"
+      },
+      "hat": {
+        "quality": "whimsical",
+        "color": "#b8322c"
+      }
+    },
+    "wear": {
+      "hat": "worn:beret",
+      "wrap": "wardrobe:neck_scarf_cozy",
+      "bag": "worn:satchel"
+    },
+    "face": {
+      "lashes": 3
+    }
+  },
+  "people": [
+    {
+      "shape": "skinned",
+      "ref": "villagers:iriska",
+      "scale": 0.94,
+      "palette": {
+        "s": "#5c5a68",
+        "S": "#f2f0f2",
+        "d": "#26242e",
+        "t": "#b63750",
+        "a": "#7a3a62",
+        "u": "#a07a3a"
+      },
+      "wear": {
+        "glasses": "worn:loupe"
+      },
+      "face": {
+        "lashes": 3
+      },
+      "size": [1, 1, 1],
+      "color": "#fff",
+      "anchor": "bottom"
+    },
+    {
+      "shape": "skinned",
+      "ref": "villagers:ponchik",
+      "size": [1, 1, 1],
+      "color": "#fff",
+      "anchor": "bottom",
+      "scale": 1,
+      "palette": {}
+    },
+    {
+      "shape": "skinned",
+      "ref": "workshops:runa",
+      "scale": 0.95,
+      "palette": {
+        "s": "#5e4034",
+        "S": "#b08468",
+        "t": "#f4e4cc",
+        "u": "#7f9f7a",
+        "d": "#7f9f7a",
+        "a": "#7f9f7a",
+        "o": "#8a5a3a",
+        "N": "#e58ba0",
+        "k": "#aa7ac7"
+      },
+      "wear": {
+        "wrap": "wardrobe:neck_scarf_cozy"
+      },
+      "face": {
+        "lashes": 3
+      },
+      "size": [1, 1, 1],
+      "color": "#fff",
+      "anchor": "bottom"
+    }
+  ],
+  "closet": {
+    "version": 1,
+    "data": {
+      "outfits": [
+        {
+          "id": 1,
+          "name": "",
+          "outfit": {
+            "skin": "player:curly",
+            "palette": {
+              "h": "#8fd3c0",
+              "t": "#a8323c"
+            },
+            "clothing": {
+              "t": {
+                "quality": "patterned",
+                "weave": "rib",
+                "color": "#a8323c",
+                "pattern": "dots"
+              },
+              "hat": {
+                "quality": "whimsical",
+                "color": "#b8322c"
+              }
+            },
+            "wear": {
+              "hat": "worn:beret",
+              "bag": "worn:satchel"
+            }
+          }
+        }
+      ],
+      "colors": []
+    }
+  },
+  "code": "LOOK1-WyJwbGF5ZXI6Y3VybHkiLCJoOGZkM2MwdGE4MzIzYyIseyJoYXQiOlsxLCJiODMyMmMiLDBdLCJ0IjpbMywiYTgzMjNjIiwicmliIiwiZG90cyJdfSx7ImJhZyI6Indvcm46c2F0Y2hlbCIsImhhdCI6Indvcm46YmVyZXQiLCJ3cmFwIjoid2FyZHJvYmU6bmVja19zY2FyZl9jb3p5In1deY"
+}

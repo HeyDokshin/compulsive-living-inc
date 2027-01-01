@@ -5,7 +5,7 @@ import type { Cast, Script } from './script'
 import type { Links } from './weave'
 
 export type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
-/** Someone in a scene: an entity, or a rig a plugin placed itself (the shopkeeper). */
+/** Someone in a scene: an entity, or a character a room put there itself (the shopkeeper). */
 export type Target = Entity | Obj
 
 export interface TaskContext {

@@ -2,17 +2,18 @@
 """
 The festival stories' things (1/16 of a block per voxel). «Зимние огни»: the paper lantern one
 makes (it also stands around the island to be lit), the lantern of lights, the garland, the snow
-globe, Pip's photo and a snow light. «Весенний цвет»: the tub of tulips (made, and planted around
-the island), the arch of flowers, the crate of bulbs, the birdhouse, Myata's photo. «Летний
-фестиваль»: the paper boat, the flags, Plyos's guitar, the jar of fireflies, his photo. «Ярмарка
+globe and a snow light. «Весенний цвет»: the tub of tulips (made, and planted around
+the island), the arch of flowers, the crate of bulbs, the birdhouse. «Летний
+фестиваль»: the paper boat, the flags, Plyos's guitar, the jar of fireflies. «Ярмарка
 урожая»: the harvest basket, the sheaf, the pumpkin lantern, the scarecrow (scarecrow.py; also dressed around
-the island), Koritsa's photo. Writes content/festivals/models.json5.
+the island). And the photos of the four guests (photos.py). Writes content/festivals/models.json5.
 Run: python3 tools/models/festivals.py
 """
 import json
 import os
 
 from made import put
+from photos import photo
 from scarecrow import scarecrow
 from surfaces import surfaces
 from voxgrid import refine
@@ -124,73 +125,6 @@ def snow_globe():
                 v.setdefault((4, y, z), 's')
     box(v, 3, 5, 9, 9, 4, 4, 's')
     box(v, 4, 4, 9, 9, 3, 5, 's')
-    return v
-
-
-PIP = [  # a penguin in a red hat with ear flaps, waving
-    '.......',  # y = 9
-    '..rrr..',
-    '.rrrrr.',
-    '.rnnnr.',
-    '.rcncr.',
-    '..non..',
-    '.ncccn.',
-    'nncccnn',
-    '..o.o..',  # y = 1
-]
-MYATA = [  # a white goat with little horns, in a green dress
-    '.k...k.',
-    '..ccc..',
-    'cccccccc'[:7],
-    '.cncnc.',
-    '.ccbcc.',
-    '..ccc..',
-    '.ggggg.',
-    '.ggggg.',
-    '..c.c..',
-]
-PLYOS = [  # an otter in a straw hat and a blue shirt
-    '..yyy..',
-    'yyyyyyy',
-    '.sssss.',
-    '.snsns.',
-    '.scccs.',
-    '..ccc..',
-    '.bbbbb.',
-    'sbbbbbs',
-    '..s.s..',
-]
-KORITSA = [  # a moose with broad antlers, in a red apron
-    'k.....k',
-    'kk...kk',
-    '.ksssk.',
-    '.snsns.',
-    '.scccs.',
-    '..ccc..',
-    '.rrrrr.',
-    'srrrrrs',
-    '..s.s..',
-]
-
-
-def photo(art):
-    """A guest's photo in a frame, 9 × 11 × 3."""
-    v = {}
-    box(v, 0, 8, 0, 10, 1, 1, 'w')
-    box(v, 1, 7, 1, 9, 1, 1, 'e')
-    for i, row in enumerate(art):
-        y = 9 - i
-        for x, c in enumerate(row):
-            if c != '.':
-                v[(x + 1, y, 2)] = c
-    # the frame stands out around the picture, and leans on a prop behind
-    for x in range(9):
-        v[(x, 0, 2)] = 'w'
-        v[(x, 10, 2)] = 'w'
-    for y in range(11):
-        v[(0, y, 2)] = 'w'
-        v[(8, y, 2)] = 'w'
-    box(v, 4, 4, 0, 5, 0, 0, 'd')
     return v
 
 
@@ -417,7 +351,7 @@ def pumpkin_lantern():
     return v
 
 
-# What their colours are made of: as a rule (wood, earth, flowers and faces of the photos), and each thing's own.
+# What their colours are made of: as a rule (wood, earth, flowers), and each thing's own.
 USUAL = 'wd wood, enarbcgsykoOl plain'
 SURFACE = {
     'paper_lantern': 'pPl paper',
@@ -446,25 +380,21 @@ models = [
     model('lights_lantern', lights_lantern(), {'m': '#4a4a58', 'l': '#ffe08a', 'r': '#d8504a', 'y': '#f2c84e'}),
     model('garland', garland(), {'d': D, 'n': '#4a4a58', 'a': '#e8645a', 'l': '#ffd27a', 'b': '#6aa8e8', 'c': '#7ac87a'}),
     model('snow_globe', snow_globe(), {'w': W, 'd': D, 'c': '#ffffff', 'g': '#4a9a6a', 'y': '#ffd24a', 's': '#bfe4f4'}),
-    model('pip_photo', photo(PIP), {'w': W, 'd': D, 'e': '#dff0fa', 'n': '#3a3a48', 'c': '#fffaf0', 'o': '#ffb34a', 'r': '#e8645a'}),
     model('snow_light', snow_light(), {'c': '#e8f6ff', 'l': '#bfe8ff'}),
     # «Весенний цвет»
     model('flower_tub', flower_tub(), {'w': W, 'd': D, 'e': '#6e4a34', 'g': '#5aa85a', 'a': '#ff8fb0', 'b': '#ffd24a', 'c': '#c58af0'}),
     model('flower_arch', flower_arch(), {'d': D, 'g': '#5aa85a', 'a': '#ff8fb0', 'b': '#ffd24a', 'c': '#fffaf0'}),
     model('bulb_crate', bulb_crate(), {'w': W, 'd': D, 'e': '#6e4a34', 'o': '#e8c08a', 'g': '#7cc45a'}),
     model('birdhouse', birdhouse(), {'w': '#f3e3c8', 'd': D, 'n': '#3a2a2a', 'r': '#d8553f', 'g': '#5aa85a', 'a': '#ff8fb0'}),
-    model('myata_photo', photo(MYATA), {'w': W, 'd': D, 'e': '#e4f4d8', 'n': '#3a3a48', 'c': '#fffaf0', 'k': '#e6d6b4', 'b': '#ffadbb', 'g': '#8fcf8a'}),
     # «Летний фестиваль»
     model('paper_boat', paper_boat(), {'p': '#fffaf0', 'P': '#bfe0f0', 'l': '#fff0d0', 'f': '#ffb34a'}),
     model('bunting', bunting(), {'d': D, 'n': '#4a4a58', 'a': '#e8645a', 'l': '#ffd27a', 'b': '#6aa8e8', 'c': '#7ac87a'}),
     model('guitar', guitar(), {'w': '#c9853a', 'W': '#e8b060', 'd': D, 'n': '#3a2a2a'}),
     model('firefly_jar', firefly_jar(), {'s': '#bfe4f4', 'l': '#e8ff8a', 'n': '#8f5e3c', 'r': '#e8645a'}),
-    model('plyos_photo', photo(PLYOS), {'w': W, 'd': D, 'e': '#d8ecf8', 'n': '#3a2a2a', 'c': '#f3e3c8', 's': '#8a6248', 'y': '#e8c66a', 'b': '#4aa3c8'}),
     # «Ярмарка урожая»
     model('harvest_basket', harvest_basket(), {'w': W, 'd': D, 'a': '#d8553f', 'y': '#e8c84a', 'g': '#7cc45a'}),
     model('sheaf', sheaf(), {'s': '#e0b85a', 'y': '#f2d47a', 'r': '#c8553a'}),
     model('pumpkin_lantern', pumpkin_lantern(), {'o': '#f08a3a', 'O': '#d8702a', 'l': '#ffe08a', 'g': '#5a8a3a'}),
-    model('koritsa_photo', photo(KORITSA), {'w': W, 'd': D, 'e': '#f8ecd4', 'n': '#3a2a2a', 'c': '#c9a482', 's': '#8a5a3c', 'k': '#e6d6b4', 'r': '#c8553a'}),
 ]
 
 
@@ -489,7 +419,7 @@ def dump(ms):
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, 'w') as f:
     f.write(dump(models))
-put(OUT, scarecrow())
+put(OUT, scarecrow(), *[photo(f'festivals:{who}_photo', 9, 11, 'Generated by tools/models/festivals.py (photos.py)') for who in ('pip', 'myata', 'plyos', 'koritsa')])
 print(f'{len(models)} models → {os.path.relpath(OUT, ROOT)}')
 for m in models:
     L = m['layers']

@@ -1,4 +1,4 @@
-// Nature models (text layers, see content/core/models.json5 for the format).
+// Nature models (the format: docs/05-plugins.md).
 [
   // Storybook oak trunk: 4 flared organic roots gripping the ground, tapered bark waist, 3 Y-branches into canopy
   {

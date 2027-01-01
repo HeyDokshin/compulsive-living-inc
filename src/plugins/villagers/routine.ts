@@ -24,6 +24,9 @@ const IDLE_EMOTES = ['emotes:note', 'emotes:joy', 'emotes:idea', 'emotes:note']
 /** What they do inside their house. */
 const INDOORS: ReadonlySet<string> = new Set(['home', 'sleep'])
 
+/** Where the watering can is in their pockets (`bodies.ts`). */
+const CAN = 0
+
 /** Speed (blocks/s) their walk clip is made for. */
 const PACE = 3.1
 
@@ -125,8 +128,46 @@ export function setupRoutine(
     if (on) api.render.views.offset(npc, null)
     else api.render.views.offset(npc, 0, 0, 0, 0, 1, 0)
   }
+  /** The can stays in hand while they pour. That over, or `stop`ped short, what they carried is back in it. */
+  const pour = (npc: Entity, b: Brain, stop: boolean) => {
+    const inv = npc.inventory
+    if (!b.pouring || !inv) return
+    const act = npc.biped?.action?.name === 'water' ? npc.biped.action : null
+    if (act && !stop) {
+      // (given back for a save, or dressed anew: what is in hand now is what they go back to)
+      if (inv.equipped !== CAN) b.pouring.before = inv.equipped
+      inv.equipped = CAN
+      return
+    }
+    if (inv.equipped === CAN) inv.equipped = b.pouring.before
+    b.pouring = undefined
+    // the move ends with the next frame, by itself: the body leaves its pose only then (one not begun is just dropped)
+    if (act?.t) act.duration = act.t
+    else if (act) npc.biped!.action = null
+  }
+  /** In every hand what is carried, not the can. */
+  const putCansAway = () =>
+    brains.forEach((b, { inventory }) => {
+      if (b.pouring && inventory?.equipped === CAN) inventory.equipped = b.pouring.before
+    })
+  const goOnPouring = () => brains.forEach((b, npc) => pour(npc, b, false))
+  /** For a save, which is put together at one go: once it is, and before a frame is drawn, who is still pouring has the can again. */
+  const giveBack = () => {
+    putCansAway()
+    queueMicrotask(goOnPouring)
+  }
+  // (reloaded in the middle of it, the plugin knows nothing any more of what they carried)
+  api.onDispose(() => {
+    putCansAway()
+    brains.clear()
+  })
   // (at home with a visitor they are seen; this day outdoors waits meanwhile)
-  api.events.on('interior:changed', () => brains.forEach((b, npc) => show(npc, b, true)))
+  api.events.on('interior:changed', () =>
+    brains.forEach((b, npc) => {
+      show(npc, b, true)
+      pour(npc, b, true)
+    }),
+  )
 
   const planNext = (npc: Entity, b: Brain, home: Entity) => {
     const t = npc.transform!
@@ -306,6 +347,7 @@ export function setupRoutine(
         }
         show(npc, b, !inside(b))
         const busy = talkingTo === npc || held.has(npc.villager.id)
+        pour(npc, b, busy)
         if (b.up && !busy) b.up = Math.max(0, b.up - dt)
         const lit = windowLight(b, cfg.windows)
         if (lit !== b.lit) api.render.views.setLit(home, (b.lit = lit))
@@ -408,15 +450,16 @@ export function setupRoutine(
           }
           if ((b.wait -= dt) > 0) continue
           if (b.water) {
-            // water the flower through the interaction matrix, temporarily equipping the watering can
+            // water the flower through the interaction matrix, the watering can in hand till the move is over
             b.look = Math.atan2(b.water.x + 0.5 - t.x, b.water.z + 0.5 - t.z)
-            const prevEq = npc.inventory?.equipped ?? null
-            if (npc.inventory) npc.inventory.equipped = 0
+            const before = b.pouring ? b.pouring.before : (npc.inventory?.equipped ?? null)
+            if (npc.inventory) npc.inventory.equipped = CAN
             const ctx = api.interactions.at(npc, b.water.x, b.water.z)
             // (someone may have stepped in between: one doesn't water the neighbours)
             const def = ctx.target?.biped ? null : api.interactions.perform(ctx)
-            if (npc.inventory) npc.inventory.equipped = prevEq
+            b.pouring = { before }
             if (def && npc.biped) npc.biped.action = { name: 'water', t: 0 }
+            else pour(npc, b, true)
             b.water = undefined
             b.wait = 2 + api.random() * 3
             continue
@@ -461,6 +504,7 @@ export function setupRoutine(
       Object.assign(npc.transform, at)
       const b = brains.get(npc)
       if (!b) return true
+      pour(npc, b, true)
       Object.assign(b, { path: [], v: 0, wait: 0, asleep: false, home: false, up: 0, hail: false, enters: false })
       b.leaves = b.water = b.face = b.look = undefined
       show(npc, b, true)
@@ -472,6 +516,7 @@ export function setupRoutine(
     brains,
     held,
     put,
+    giveBack,
     player,
     raining,
     silenceHail,

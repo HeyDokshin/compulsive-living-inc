@@ -162,6 +162,16 @@ describe('skinned foot placement', () => {
     }
   })
 
+  it('presses on nothing where no ground is found, however the clip stands', () => {
+    const { ik, frame, run } = biped()
+    run(30)
+    expect(ik.spots!.map((s) => s.press)).toEqual([1, 1])
+    frame(() => undefined)
+    expect(ik.spots!.map((s) => s.press)).toEqual([0, 0])
+    run(30, (x) => (x < 0 ? 0 : undefined))
+    expect(ik.spots!.map((s) => s.press)).toEqual([1, 0])
+  })
+
   it('gives at the knees when the body lands, and comes up again', () => {
     const { actor, hips, frame, run } = biped()
     const ground: FootGround = (_x, _z, base, reach) => (base <= reach ? 0 : undefined)
@@ -182,5 +192,55 @@ describe('skinned foot placement', () => {
     expect(ik.slope).toBeCloseTo(0.24, 1)
     const up = new Vector3(0, 1, 0).applyQuaternion(legs[0]!.foot.getWorldQuaternion(new Quaternion()))
     expect(Math.atan2(-up.z, up.y)).toBeCloseTo(Math.atan(0.24), 2)
+  })
+
+  it('tells where the soles are on the ground and how much of the body is on each', () => {
+    const { ik, legs, frame, run } = biped()
+    expect(ik.spots).toBeNull()
+    run(10)
+    const [left, right] = ik.spots!
+    expect([left.press, right.press]).toEqual([1, 1])
+    expect(left.x).toBeCloseTo(-0.16, 2)
+    expect(right.x).toBeCloseTo(0.16, 2)
+    expect(left.length).toBeGreaterThan(0)
+    // one lifted for a step bears nothing and is off the ground
+    const pose = () => void legs[0]!.knee.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), 0.9)
+    run(12, flat, { left: 0, pose })
+    expect(left.press).toBeLessThan(0.2)
+    expect(left.height).toBeGreaterThan(0.05)
+    expect(left.y).toBeCloseTo(0)
+    expect(right.press).toBe(1)
+    // off the ground altogether there are none
+    frame(flat, { influence: 0 })
+    expect(ik.spots).toBeNull()
+  })
+
+  it('puts them on the ground under each foot, tilted with it and facing with the body', () => {
+    const stairs = biped()
+    stairs.run(30, (x) => (x < 0 ? 0.5 : 0))
+    const [high, low] = stairs.ik.spots!
+    expect(high.y).toBeCloseTo(0.5)
+    expect(low.y).toBeCloseTo(0)
+    const hill = biped()
+    hill.actor.rotation.y = 0.4
+    hill.run(60, (x, z) => (x * Math.sin(0.4) + z * Math.cos(0.4)) * 0.24)
+    for (const s of hill.ik.spots!) {
+      expect(s.pitch).toBeCloseTo(Math.atan(0.24), 2)
+      expect(s.yaw).toBeCloseTo(0.4, 2)
+      expect(s.y).toBeCloseTo((s.x * Math.sin(0.4) + s.z * Math.cos(0.4)) * 0.24, 2)
+    }
+  })
+
+  it('writes them into the same objects for a thousand frames', () => {
+    const { actor, ik, frame } = biped()
+    frame()
+    const spots = ik.spots!
+    const [left, right] = spots
+    for (let i = 0; i < 1000; i++) {
+      actor.position.z += 0.02
+      frame(flat, { left: i % 40 < 20 ? 1 : 0, right: i % 40 < 20 ? 0 : 1 })
+      if (ik.spots !== spots || spots[0] !== left || spots[1] !== right) throw new Error(`new ones in frame ${i}`)
+    }
+    expect(left.z).toBeGreaterThan(15)
   })
 })

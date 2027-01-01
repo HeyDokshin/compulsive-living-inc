@@ -1,10 +1,11 @@
-// Visitors who come for calendar events. Same look as villagers (a head on the chibi rig, colors).
+// Visitors who come for calendar events, each drawn by a character model (`skin`).
+// `habits`: what they do more or less than others with nothing to do (as for villagers.personalities).
 // A line may start with a face tag ([joy], [worried], [thinking]…): the speaker's face shows it, players never see it.
 {
   entries: [
     {
-      id: 'events:bruno', name: 'Бруно', animal: 'барсук-путешественник', head: 'events:head_badger', voice: 210, speed: 0.03,
-      colors: { s: '#5a5a64', S: '#fffaf0', t: '#c8705a', p: '#6e4630', o: '#3a2a2a' },
+      id: 'events:bruno', name: 'Бруно', animal: 'барсук-путешественник', skin: 'events:bruno', voice: 210, speed: 0.03,
+      habits: { moves: { peer: 1.6, rock: 1.5, brush: 1.5 } },
       lines: {
         greet: ['А, покупатель! Я Бруно, хожу с острова на остров, хм-хм.', 'Здравствуй-здравствуй! Посмотри, что я сегодня привёз, хм-хм.'],
         chat: ['На соседнем острове яблоки с кулак! А у вас — с два кулака, хм-хм.', 'Я люблю ярмарки: все добрые и никто не торопится.'],
@@ -14,8 +15,9 @@
       },
     },
     {
-      id: 'events:pip', name: 'Пип', animal: 'пингвин', head: 'events:head_penguin', parts: { armL: 'events:arm_flipper', armR: 'events:arm_flipper', shoeL: 'events:feet_webbed', shoeR: 'events:feet_webbed' }, voice: 520, speed: 0.024,
-      colors: { s: '#3a3a48', S: '#fffaf0', t: '#e8645a', p: '#fffaf0', o: '#ffb34a' },
+      id: 'events:pip', name: 'Пип', animal: 'пингвин', skin: 'events:pip', voice: 520, speed: 0.024,
+      // (a penguin is not cold)
+      habits: { tempo: 1.3, moves: { rock: 3, brush: 1.3, yawn: 0.2, shiver: 0, warm: 0 } },
       lines: {
         greet: ['Привет-привет! Я Пип, пингвин, и я обожаю праздники, пип!', 'Ура, гости! Смотри, какие огоньки!'],
         chat: ['[happy] На моём айсберге всегда праздник, пип. Но у вас теплее.', 'Фонарики — это маленькие кусочки лета, пип!'],
@@ -25,8 +27,9 @@
       },
     },
     {
-      id: 'events:myata', name: 'Мята', animal: 'коза-цветочница', head: 'events:head_goat', parts: { tail: 'events:tail_tuft' }, voice: 430, speed: 0.027,
-      colors: { s: '#f4ecdc', S: '#fffaf0', t: '#8fcf8a', p: '#e9c46a', o: '#7a5a3a' },
+      id: 'events:myata', name: 'Мята', animal: 'коза-цветочница', skin: 'events:myata', voice: 430, speed: 0.027,
+      // (earth off the apron)
+      habits: { moves: { brush: 2.2, peer: 1.4, yawn: 0.4, stretch: 0.3, skyward: 0.4 } },
       lines: {
         greet: ['Здравствуй! Я Мята, вожу луковицы с острова на остров, ме-е.', 'Доброго цвета! Смотри, что уже проклюнулось.'],
         chat: ['[happy] Луковица — это цветок, который пока спит, ме-е.', 'Я сажаю по одному цветку у каждой двери. Так весна никого не пропустит.'],
@@ -36,8 +39,9 @@
       },
     },
     {
-      id: 'events:plyos', name: 'Плёс', animal: 'выдр-музыкант', head: 'events:head_otter', parts: { tail: 'events:tail_otter' }, voice: 260, speed: 0.03,
-      colors: { s: '#8a6248', S: '#f3e3c8', t: '#4aa3c8', p: '#f3e3c8', o: '#5a3e2c' },
+      id: 'events:plyos', name: 'Плёс', animal: 'выдр-музыкант', skin: 'events:plyos', voice: 260, speed: 0.03,
+      // (sways to a tune of his own; rain is nothing to an otter)
+      habits: { tempo: 1.1, moves: { rock: 2.5, roll: 1.8, wipe: 0.2, warm: 0.4, yawn: 0.4, stretch: 0.3, skyward: 0.3 } },
       lines: {
         greet: ['Привет, сухопутный! Я Плёс, пою у костров по всем берегам, плюх.', 'О, слушатель! Подходи ближе к огню.'],
         chat: ['[happy] Лучшая песня — та, которую подпевают, плюх.', 'Я сплавляюсь от праздника к празднику. Лодка сама знает дорогу.'],
@@ -47,8 +51,8 @@
       },
     },
     {
-      id: 'events:koritsa', name: 'Корица', animal: 'лосиха-пекарь', head: 'events:head_moose', parts: { tail: 'events:tail_tuft' }, voice: 190, speed: 0.034,
-      colors: { s: '#8a5a3c', S: '#e8d2b0', t: '#c8553a', p: '#f1e3c8', o: '#4a3020' },
+      id: 'events:koritsa', name: 'Корица', animal: 'лосиха-пекарь', skin: 'events:koritsa', voice: 190, speed: 0.034,
+      habits: { tempo: 0.8, moves: { brush: 2.4, peer: 1.3, rock: 0.5, yawn: 0.5, skyward: 0.4 } },
       lines: {
         greet: ['Добро пожаловать к столу! Я Корица, пеку для ярмарок, фыр.', 'Заходи, не стой на ветру. Пахнет пирогами, правда?'],
         chat: ['[happy] Пирог нельзя торопить: он обижается и оседает, фыр.', 'Осень — это когда остров сам приносит тебе угощение.'],

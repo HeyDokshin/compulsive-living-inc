@@ -19,10 +19,12 @@ function game(there: () => boolean, playing = true) {
     loads.track(file).catch((e: unknown) => loads.isLost(e, () => {}))
   }
   const rebuildAll = vi.fn(ask)
+  /** …and characters whose file came and could not be read. */
+  const people = vi.fn(() => void (loads.unread = 0))
   const emit = vi.fn()
   const chunks = { pending: 0, terrainReady: true, retryFailed: () => {} }
   const g = {
-    modelLibrary: { loads },
+    modelLibrary: { loads, skinned: { askAgain: people } },
     materialTextures: { pending: 0 },
     renderer: { chunks, warmUp: async () => {}, entityRenderer: { rebuildAll } },
     icons: { clear: vi.fn() },
@@ -31,7 +33,7 @@ function game(there: () => boolean, playing = true) {
     changingPlace: false,
     title: { visible: { value: !playing } },
   } as unknown as Game
-  return { g, loads, ask, emit, rebuildAll, ready: (again?: boolean) => placeReady(g, { maxWait: 0.05, again }) }
+  return { g, loads, ask, emit, rebuildAll, people, ready: (again?: boolean) => placeReady(g, { maxWait: 0.05, again }) }
 }
 
 it('a place whose file could not be had is late, and whole once the file is there', async () => {
@@ -85,6 +87,62 @@ it('what is lost in the middle of play is asked for by and by, and not for ever'
     expect(rebuildAll).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(3_600_000)
     expect(rebuildAll).toHaveBeenCalledTimes(4)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('what was asked for and came gives the askings back: a game that goes on all day is not left without', async () => {
+  vi.useFakeTimers()
+  try {
+    let there = false
+    const { g, ask, rebuildAll } = game(() => there)
+    keepAsking(g)
+    for (let round = 1; round <= 6; round++) {
+      there = false
+      ask()
+      await vi.advanceTimersByTimeAsync(10_000)
+      there = true
+      // (each time after as long as the first)
+      await vi.advanceTimersByTimeAsync(11_000)
+      expect(rebuildAll).toHaveBeenCalledTimes(round)
+    }
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('…but not while something is still not there', async () => {
+  vi.useFakeTimers()
+  try {
+    const { g, ask, loads, rebuildAll } = game(() => false)
+    keepAsking(g)
+    ask()
+    for (let i = 0; i < 60; i++) {
+      await vi.advanceTimersByTimeAsync(60_000)
+      // (other things come all the while)
+      await loads.track(Promise.resolve())
+    }
+    expect(rebuildAll).toHaveBeenCalledTimes(4)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('a character whose file could not be read keeps nobody out, and is asked for again by itself', async () => {
+  vi.useFakeTimers()
+  try {
+    const { g, loads, people, rebuildAll } = game(() => true)
+    keepAsking(g)
+    loads.missed(new Error('out of memory'), () => {})
+    expect([loads.lost, loads.unread]).toEqual([0, 1])
+    await vi.advanceTimersByTimeAsync(21_000)
+    expect(people).toHaveBeenCalledTimes(1)
+    expect(rebuildAll).not.toHaveBeenCalled()
+    // (a portrait without them is drawn anew)
+    expect(g.portraits.forget).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(3_600_000)
+    expect(people).toHaveBeenCalledTimes(1)
   } finally {
     vi.useRealTimers()
   }

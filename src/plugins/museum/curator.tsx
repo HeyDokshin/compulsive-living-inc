@@ -17,6 +17,8 @@ export interface DialogueDef extends RegistryEntry {
 
 export interface CuratorDeps {
   api: PluginApi
+  /** She is at the desk (null: out, and whoever comes finds a card on it). */
+  curator: () => Entity | null
   /** Has the player talked to her before (on this island)? */
   met: () => boolean
   meet: () => void
@@ -46,9 +48,6 @@ export interface CuratorDeps {
   claimKeepsake: (actor: Entity, k: KeepsakeDef) => 'given' | 'had' | 'locked' | 'full'
   enterHall: (actor: Entity, hallId: string) => void
   unknownFossil: string
-  setTalking: (on: boolean) => void
-  /** Her portrait. */
-  face: () => Promise<string>
   /** Seconds per character while typing, and the babble pitch. */
   typeSpeed: number
   voicePitch: number
@@ -63,15 +62,26 @@ export function fill(text: string, vars: Record<string, string | number>): strin
 export interface Talk {
   page: SectionId | null
   line: { text: string; said: number } | null
+  /** The desk stood empty as one came up to it: nobody speaks, the words are written, but the desk serves. */
+  out: boolean
+}
+/** On an upright screen the camera looks so much higher (blocks): she sits over the one before her desk, and her ears stand clear of the bar. */
+const HIGHER = 0.12
+const QUIET: Talk = { page: null, line: null, out: false }
+
+function upright(shot: { y: number }, aspect: number): void {
+  if (aspect < 1) shot.y += HIGHER
 }
 
 /** The desk's window: a talk at the foot of the screen, and a whole sheet for each thing to look through. */
 export function deskWindow(deps: CuratorDeps): void {
   const { api } = deps
-  const talk = signal<Talk>({ page: null, line: null })
+  const talk = signal<Talk>(QUIET)
   api.events.on('ui:closed', ({ id }) => {
-    if (id === 'museum:desk') talk.value = { page: null, line: null }
+    if (id === 'museum:desk') talk.value = QUIET
   })
+  // talking to Mira is a close-up of the two of you (come back to a desk that was found empty, she lets one finish)
+  api.services.find('cutscene:talk')?.conversation('museum:desk', () => (talk.peek().out ? null : deps.curator()), upright, 0)
   api.ui.window({
     id: 'museum:desk',
     title: 'Музей острова',
@@ -102,25 +112,30 @@ export function Curator({ deps, talk }: { deps: CuratorDeps; talk: Signal<Talk> 
   deps.researchVersion()
   const actor = api.entities.player()
   const say = (topic: string, vars: Record<string, string | number> = {}) => {
-    const lines = api.registry('museum:dialogue').get(`museum:${topic}`)?.lines ?? ['…']
+    const topics = api.registry('museum:dialogue')
+    const lines = ((talk.peek().out && topics.get(`museum:away_${topic}`)) || topics.get(`museum:${topic}`))?.lines ?? ['…']
     return fill(t(lines[Math.floor(Math.random() * lines.length)]!), vars)
   }
   /** She says this, on the page that is open or (null) in the talk. */
   const tell = (text: string, page: SectionId | null = talk.peek().page) => {
-    talk.value = { page, line: { text, said: (talk.peek().line?.said ?? 0) + 1 } }
+    talk.value = { ...talk.peek(), page, line: { text, said: (talk.peek().line?.said ?? 0) + 1 } }
   }
   if (!talk.peek().line) {
+    const out = !deps.curator()
+    talk.value = { ...talk.peek(), out }
     const first = !deps.met()
-    deps.meet()
-    tell(say(first ? 'greet_first' : 'greet'))
+    if (!out) deps.meet()
+    tell(say(out ? 'away' : first ? 'greet_first' : 'greet'))
   }
   const line = talk.value.line!
+  const { page, out } = talk.value
+  const speaker = t(out ? 'mus.desk.name' : NAME)
   if (!actor) return null
 
-  const { page } = talk.value
   if (page) {
     const section = sectionOf(page, { deps, actor, say, tell, leave: (text) => tell(text, null) })
-    return <SectionPage section={section} face={deps.face()} name={t(NAME)} said={line.text} />
+    const model = out ? undefined : api.services.find('visitors:people')?.look('mira')
+    return <SectionPage section={section} face={model && api.ui.portrait(model)} name={speaker} said={line.text} />
   }
 
   const archive = deps.archiveEntries()
@@ -179,7 +194,7 @@ export function Curator({ deps, talk }: { deps: CuratorDeps; talk: Signal<Talk> 
       },
       'fossil',
     ],
-    [
+    !out && [
       t('Как дела у музея?'),
       () => {
         const count = deps.donatedCount()
@@ -189,18 +204,18 @@ export function Curator({ deps, talk }: { deps: CuratorDeps; talk: Signal<Talk> 
       },
       'speech',
     ],
-    [t('Пока!'), () => api.ui.close(), 'hand'],
+    [t(out ? 'Закрыть' : 'Пока!'), () => api.ui.close(), 'hand'],
   ]
 
   const scene = api.services.find('cutscene:talk')
   return (
     <ui.Dialogue
-      speaker={t(NAME)}
+      speaker={speaker}
       {...line}
       typeSpeed={deps.typeSpeed}
-      onBlip={(i, s) => (voiceBlip(api, deps.voicePitch, i, s), scene?.letter(i, s))}
-      onTyping={(on) => (deps.setTalking(on), scene?.typing(on))}
-      onLine={(t) => scene?.line(t)}
+      onBlip={out ? undefined : (i, s) => (voiceBlip(api, deps.voicePitch, i, s), scene?.letter(i, s))}
+      onTyping={out ? undefined : (on) => scene?.typing(on)}
+      onLine={out ? undefined : (t) => scene?.line(t)}
     >
       <ui.Choices items={choices} />
     </ui.Dialogue>

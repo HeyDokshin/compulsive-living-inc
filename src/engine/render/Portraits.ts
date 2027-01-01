@@ -16,6 +16,7 @@ import {
 import type { ReadBack } from './ReadBack'
 import type { ModelSpec } from '../types'
 import type { ModelLibrary } from '../models/ModelLibrary'
+import type { PictureSet } from '../models/pictures'
 import type { SkinnedAnim } from '../models/skinnedTypes'
 import { furOf } from '../models/skinFur'
 import { disposeView } from './disposeView'
@@ -33,12 +34,17 @@ export interface PortraitOptions {
   of?: PortraitOf
 }
 
-/**
- * Where the picture is cut: its middle and half its side, as shares of how high the eyes are above the feet; the
- * camera's turn round the character and its height (degrees). A 'face' goes from the collar to the tips of the ears.
- */
-const CUTS: Record<Exclude<PortraitOf, 'whole' | 'face'>, { middle: number; half: number; yaw: number; pitch: number }> = {
-  features: { middle: 0.84, half: 0.25, yaw: 8, pitch: 2 },
+/** Where the picture is cut: its middle and half its side; the camera's turn round the character and its height (degrees). */
+interface Cut {
+  middle: number
+  half: number
+  yaw: number
+  pitch: number
+}
+
+/** The middle and the half as shares of how high the eyes are above the feet. A 'face' goes from the collar to the tips of the ears. */
+const CUTS: Record<Exclude<PortraitOf, 'whole' | 'face'>, Cut> = {
+  features: { middle: 0.98, half: 0.27, yaw: 8, pitch: 2 },
   bust: { middle: 0.52, half: 0.38, yaw: 20, pitch: 6 },
   legs: { middle: 0.19, half: 0.28, yaw: 28, pitch: 14 },
   back: { middle: 0.58, half: 0.46, yaw: 148, pitch: 8 },
@@ -47,6 +53,8 @@ const COLLAR = 0.6
 /** Ears and hats longer than this (the same shares) go out of the picture; a face is at least this wide. */
 const EARS = 1.95
 const FACE = 0.52
+/** So much more than the half of a hat's brim is in the picture to each side. */
+const AROUND = 1.05
 /** Eyes this far up a character nobody says more about. */
 const EYES = 0.68
 /** Drawn this many times larger, for smooth hair. */
@@ -85,7 +93,8 @@ export class Portraits {
     private readonly renderer: WebGLRenderer,
     private readonly library: ModelLibrary,
     private readonly back: Pick<ReadBack, 'read'>,
-    private readonly create: (spec: ModelSpec) => Object3D,
+    /** `passing`: its pictures are taken as they are, nobody's files are read whole for a portrait. */
+    private readonly create: (spec: ModelSpec, passing: true) => Object3D,
   ) {
     const sun = new DirectionalLight('#fff1e0', 2)
     sun.position.set(2.5, 4, 5)
@@ -99,12 +108,36 @@ export class Portraits {
 
   /** A data URL ('' if there is nothing to draw). */
   of(spec: ModelSpec, { px = 128, of = 'face' }: PortraitOptions = {}): Promise<string> {
-    const key = JSON.stringify([px, of, spec.shape, spec.ref, spec.skin, spec.palette, spec.parts, spec.clothing, spec.face])
+    const key = JSON.stringify([
+      px,
+      of,
+      spec.shape,
+      spec.ref,
+      spec.head,
+      spec.scale,
+      spec.build,
+      spec.marks,
+      spec.palette,
+      spec.parts,
+      spec.wear,
+      spec.clothing,
+      spec.face,
+    ])
     let p = this.kept.get(key)
     if (p) this.kept.delete(key)
     else {
       const as = structuredClone(spec)
-      p = new Promise<string>((resolve) => this.queue.push(() => this.draw(as, px, of).then(resolve, () => resolve(''))))
+      // (without a file that could not be read it is no picture of them: whoever asks again gets another)
+      const asked = (p = new Promise<string>((resolve) =>
+        this.queue.push(() =>
+          this.draw(as, px, of)
+            .catch(() => ({ src: '', whole: false }))
+            .then(({ src, whole }) => {
+              if (!whole && this.kept.get(key) === asked) this.kept.delete(key)
+              resolve(src)
+            }),
+        ),
+      ))
       this.next()
     }
     this.kept.set(key, p)
@@ -119,35 +152,50 @@ export class Portraits {
     }
   }
 
-  private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<string> {
+  /** `whole`: all of them is in it. */
+  private async draw(spec: ModelSpec, px: number, of: PortraitOf): Promise<{ src: string; whole: boolean }> {
+    const none = { src: '', whole: false }
     await this.turn()
-    if (this.gone) return ''
-    const who = this.create(spec)
-    // (whoever paints faces is told how finely: this one is on no screen)
-    who.userData.pixelsPerBlock = px * FINER
+    if (this.gone) return none
+    const who = this.brief(spec)
     this.sitting.add(who)
     this.scene.add(who)
     try {
-      if (!(await this.whole(who))) return ''
-      await this.library.pictures.ready(who)
+      if (!(await this.whole(who))) return none
       const anim = who.userData.skinned as SkinnedAnim | undefined
+      this.library.skinned.blow(0) // (the wind, like the fur below, is set anew every frame)
       for (let i = 0; i < 4; i++) anim?.update(0.1)
       who.updateMatrixWorld(true)
+      const cut = this.cutOf(who, of, spec.wear?.hat)
+      // (many of them are small: only whoever is large in theirs has their files' pictures whole for it, as on the island)
+      for (const set of (who.userData.pictures as readonly PictureSet[] | undefined) ?? []) set.seenAt(px / (cut.half * 2))
+      await this.library.pictures.ready(who)
       const target = this.targetOf(px * FINER)
       const before = this.renderer.getRenderTarget()
       this.renderer.setRenderTarget(target)
       const linked = this.renderer.compileAsync(who, this.camera, this.scene)
       this.renderer.setRenderTarget(before)
       await linked
-      // (a painted face comes with the next frame)
       await this.turn()
-      if (this.gone) return ''
-      this.frame(who, this.eyesOf(who), of)
-      return smaller(toCanvas(await this.shoot(who, target), px * FINER), px)
+      if (this.gone) return none
+      this.eyesOf(who) // (not in the middle of a blink)
+      this.aim(cut)
+      return { src: smaller(toCanvas(await this.shoot(who, target), px * FINER), px), whole: !who.userData.lacksHead }
     } finally {
       this.sitting.delete(who)
       who.removeFromParent()
       disposeView(who)
+    }
+  }
+
+  /** Someone made for a picture alone: their files leave memory soon. */
+  private brief(spec: ModelSpec): Object3D {
+    const { skinned } = this.library
+    skinned.brief = true
+    try {
+      return this.create(spec, true)
+    } finally {
+      skinned.brief = false
     }
   }
 
@@ -172,48 +220,45 @@ export class Portraits {
     return was > 0
   }
 
-  /** How high the eyes are above the feet (blocks). */
+  /** How high the eyes are above the feet (blocks); they look ahead, open. */
   private eyesOf(who: Object3D): number {
     let at = 0
     this.library.skinned.eachEyes((slot) => {
       if (slot.root !== who) return
       at = slot.height
-      Object.assign(slot.pose, restingEyes()) // (not in the middle of a blink)
+      Object.assign(slot.pose, restingEyes())
     })
     if (at) return at
-    const head = who.getObjectByName('head')
-    this.box.setFromObject(head ?? who)
-    return head ? this.box.min.y + (this.box.max.y - this.box.min.y) * 0.42 : this.box.max.y * EYES
+    return this.box.setFromObject(who).max.y * EYES
   }
 
-  private frame(who: Object3D, eyes: number, of: PortraitOf): void {
-    const { camera } = this
-    let middle = 0
-    let half = 0
-    let turn = 16
-    let pitch = 7
-    if (of === 'face') {
-      this.box.setFromObject(who)
-      const top = Math.min(this.box.max.y * 1.03, eyes * EARS)
-      half = Math.max((top - eyes * COLLAR) / 2, eyes * FACE)
-      middle = top - half
-    } else if (of === 'whole') {
-      this.box.setFromObject(who)
-      this.box.getSize(this.size)
-      half = Math.max(this.size.y, this.size.x) * 0.54
-      middle = this.box.min.y + this.size.y / 2
-    } else {
-      const cut = CUTS[of]
-      middle = eyes * cut.middle
-      half = eyes * cut.half
-      turn = cut.yaw
-      pitch = cut.pitch
+  /** Where the picture of them as they stand now is cut (blocks); `hat`: the model of the one put on them. */
+  private cutOf(who: Object3D, of: PortraitOf, hat?: string): Cut {
+    const eyes = this.eyesOf(who)
+    if (of !== 'face' && of !== 'whole') {
+      const { middle, half, yaw, pitch } = CUTS[of]
+      return { middle: eyes * middle, half: eyes * half, yaw, pitch }
     }
+    this.box.setFromObject(who)
+    if (of === 'face') {
+      const top = Math.min(this.box.max.y * 1.03, eyes * EARS)
+      // (a brim may be wider than they are: the whole of it is what the picture is of)
+      const on = hat && who.getObjectByName(hat)
+      const brim = on ? Math.max(this.box.setFromObject(on).max.x, -this.box.min.x) * AROUND : 0
+      const half = Math.max((top - eyes * COLLAR) / 2, eyes * FACE, brim)
+      return { middle: top - half, half, yaw: 16, pitch: 7 }
+    }
+    this.box.getSize(this.size)
+    return { middle: this.box.min.y + this.size.y / 2, half: Math.max(this.size.y, this.size.x) * 0.54, yaw: 16, pitch: 7 }
+  }
+
+  private aim({ middle, half, yaw, pitch }: Cut): void {
+    const { camera } = this
     const away = 10
     camera.position.set(
-      Math.sin(turn * RAD) * Math.cos(pitch * RAD) * away,
+      Math.sin(yaw * RAD) * Math.cos(pitch * RAD) * away,
       middle + Math.sin(pitch * RAD) * away,
-      Math.cos(turn * RAD) * Math.cos(pitch * RAD) * away,
+      Math.cos(yaw * RAD) * Math.cos(pitch * RAD) * away,
     )
     camera.lookAt(0, middle, 0)
     Object.assign(camera, { left: -half, right: half, top: half, bottom: -half })

@@ -1,21 +1,16 @@
-/** What stands about in a hall besides its cases: plants, lamps, benches, the desk with what is on it, and the curator behind it. */
+/** What stands about in a hall besides its cases: plants, lamps, benches, the desk with what is on it, and the curator's stool behind it. */
 import type { PluginApi } from '@sdk'
 import type { HallConfig } from './hallConfig'
 import type { LayoutDef } from './hallLook'
 import type { HallPlan } from './layout'
 
-type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 type Thing = Parameters<PluginApi['render']['models']['still']>[0][number]
 
 export interface Furniture {
-  curator: Obj | null
-  /** She breathes, turns to the player and nods while talking. */
-  update(dt: number, talking: boolean): void
+  /** The lamps: brighter after dark; the card on the desk while nobody is at it (`out`). */
+  update(out: boolean): void
   dispose(): void
 }
-
-/** How quickly she turns to whoever comes up. */
-const TURN = 5
 
 export function furniture(api: PluginApi, cfg: HallConfig, l: LayoutDef, p: HallPlan, origin: { x: number; z: number }): Furniture {
   const T = api.render.three
@@ -31,45 +26,26 @@ export function furniture(api: PluginApi, cfg: HallConfig, l: LayoutDef, p: Hall
   for (const b of p.benches) put(l.props.bench, b.x + 0.5, 0, b.z + 0.5, b.rotY)
   const [desk] = p.desks
   if (desk) for (const { model, at } of l.props.desk) put(model, desk.x + at[0], 1 + at[1], desk.z + 0.5 + at[2])
-  let curator: Obj | null = null
-  if (p.curator) {
-    put(l.seat.model, p.curator.x, 0, p.curator.z)
-    curator = api.render.models.rig(l.curator)
-    curator.position.set(origin.x + p.curator.x, F + l.seat.high, origin.z + p.curator.z)
-    curator.scale.setScalar(cfg.curatorScale)
-    root.add(curator)
-  }
+  if (p.curator) put(l.props.seat, p.curator.x, 0, p.curator.z + cfg.curator.ahead)
   const still = things.length ? api.render.models.still(things) : null
   if (still) root.add(still)
+  const { away } = l.props
+  const card = desk && away ? api.render.models.voxel(away.model) : null
+  if (card && away) {
+    card.position.set(origin.x + desk!.x + away.at[0], F + 1 + away.at[1], origin.z + desk!.z + 0.5 + away.at[2])
+    card.visible = false
+    root.add(card)
+  }
   const color = new T.Color(cfg.lamps.color)
-  let time = 0
   return {
-    curator,
-    update(dt, talking) {
-      time += dt
-      if (api.render.lights.max) {
-        const dark = (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2
-        for (const a of lamps) api.render.lights.add(a.x, F + 1.6, a.z, color, cfg.lamps.bright * (0.3 + 0.7 * dark), cfg.lamps.reach)
-      }
-      if (!curator) return
-      const pl = api.entities.player()
-      if (pl) {
-        const face = Math.atan2(pl.transform.x - curator.position.x, pl.transform.z - curator.position.z)
-        const want = api.services.find('cutscene:talk')?.cheat(face) ?? face
-        const d = Math.atan2(Math.sin(want - curator.rotation.y), Math.cos(want - curator.rotation.y))
-        curator.rotation.y += d * Math.min(1, dt * TURN)
-      }
-      const body = curator.getObjectByName('body')
-      const head = curator.getObjectByName('head')
-      if (body) body.scale.y = 1 + Math.sin(time * 2.2) * 0.025
-      if (head) {
-        head.rotation.x = talking ? Math.sin(time * 9) * 0.08 + 0.05 : Math.sin(time * 0.7) * 0.03
-        head.rotation.z = talking ? 0 : Math.sin(time * 0.5) * 0.08
-      }
+    update(out) {
+      if (card) card.visible = out
+      if (!api.render.lights.max) return
+      const dark = (1 + Math.cos((api.time.sunHour / 24) * Math.PI * 2)) / 2
+      for (const a of lamps) api.render.lights.add(a.x, F + 1.6, a.z, color, cfg.lamps.bright * (0.3 + 0.7 * dark), cfg.lamps.reach)
     },
     dispose() {
       ;(still?.userData.dispose as (() => void) | undefined)?.()
-      ;(curator?.userData.dispose as (() => void) | undefined)?.()
       api.render.remove(root)
       root.clear()
     },

@@ -1,13 +1,9 @@
 /**
- * Drawn faces for round characters: eyes, brows, mouth and blush painted in 2D onto the round heads
- * (heads whose model has a `face`). Faces blink, look at whoever they talk to, move their mouths
- * while a line is being typed, and show expressions — from emotes, from what is said
- * (`faces:control.ofLine`), or set by any plugin. The picture is redrawn only when something
- * changes, at a resolution that follows the zoom: tiny far away, crisp in a close-up.
- * Skinned characters have their eyes and mouth drawn by their own material: here only told what to do (`eyes.ts`).
+ * The faces of characters: they blink, look at whoever they talk to, move their mouths while a line is being typed, and
+ * show expressions — from emotes, from what is said (`faces:control.ofLine`), or set by any plugin. Eyes and mouth are
+ * drawn by the character's own material: here it is only told what to do (`eyes.ts`).
  */
-import { definePlugin, z, type Entity, type EyePose, type EyeSlot, type FaceSlot, type PluginApi } from '@sdk'
-import { drawFace, type FacePose } from './draw'
+import { definePlugin, z, type Entity, type EyePose, type EyeSlot, type PluginApi } from '@sdk'
 import { moodLift, playEyes, wander, type FaceAim, type Wander } from './eyes'
 import { headTo, type HeadPose } from './heads'
 import { Lips } from './lips'
@@ -16,7 +12,7 @@ import { blinkAmount, EXPRESSIONS, moodOfLine, stepBlink, stripTag, type Express
 export type { Expression } from './mood'
 
 type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
-/** A character: an entity (its view) or a rig model a plugin placed itself. */
+/** A character: an entity (its view) or a model a plugin placed itself. */
 export type Target = Entity | Obj
 
 export interface Faces {
@@ -48,15 +44,11 @@ const Config = z.object({
   /** Seconds between blinks (random in this range). */
   blinkMin: z.number().min(0.5).max(20).default(2.2).meta({ label: 'blink every (min s)', step: 0.1 }),
   blinkMax: z.number().min(0.5).max(30).default(5.5).meta({ label: 'blink every (max s)', step: 0.1 }),
-  /** Face pictures: texels across the face per screen pixel, and the largest size. */
-  detail: z.number().min(0.5).max(3).default(1.5).meta({ step: 0.1 }),
-  maxSize: z.number().int().min(32).max(1024).default(512).meta({ label: 'max size', step: 32 }),
-  minSize: z.number().int().min(16).max(256).default(32).meta({ label: 'min size', step: 16 }),
   /** How far the eyes turn towards what they look at (0…1). */
   lookAmount: z.number().min(0).max(1).default(0.8).meta({ step: 0.05 }),
-  /** How far they stray when there is nothing to look at (0…1; skinned characters). */
+  /** How far they stray when there is nothing to look at (0…1). */
   wander: z.number().min(0).max(1).default(0.7).meta({ label: 'wandering eyes', step: 0.05 }),
-  /** They look at whoever comes this near in front of them (blocks; skinned characters). */
+  /** They look at whoever comes this near in front of them (blocks). */
   noticeWithin: z.number().min(0).max(20).default(5).meta({ label: 'notices within', step: 0.5 }),
   /** Talking, seconds a vowel holds the mouth and closed lips keep it shut. */
   vowel: z.number().min(0.03).max(0.4).default(0.085).meta({ label: 'vowel (s)', step: 0.005 }),
@@ -80,8 +72,6 @@ const Config = z.object({
 const FACE_HEIGHT = 0.95
 /** What is said when nobody says what (seconds of talking without a letter; the words themselves are never seen). */
 const WORDLESS = 0.4
-/** Seconds painted lips take after a syllable. */
-const LIPS = 0.024
 const MURMUR = 'na vo da, bo mi la nu. ma lo ri, bu ya mo ta, '
 
 interface FaceState extends FaceClock {
@@ -103,26 +93,7 @@ interface FaceState extends FaceClock {
   /** How high their eyes are above the feet (blocks), and where the head is turned. */
   height: number
   head: HeadPose
-  /** A voxel rig's head (null: looked for, it has none). */
-  skull: Obj | null | undefined
-  lookX: number
-  lookY: number
-  canvas: HTMLCanvasElement | null
-  texture: InstanceType<PluginApi['render']['three']['CanvasTexture']> | null
-  /** How open the painted mouth is. */
-  mouth: number
-  /** What the picture shows now (redraw only when it changes). */
-  key: number
-  /** The expression drawn last, and the picture it is fading from (no jumps between faces). */
-  shownExpr: Expression | null
-  prevCanvas: HTMLCanvasElement | null
-  prevTexture: InstanceType<PluginApi['render']['three']['CanvasTexture']> | null
-  /** 0 → 1 while fading from the previous expression. */
-  fade: number
-  /** The head's face with the character's own style over it (`model.face`), and what it was made from. */
-  layout: FaceSlot['face'] | null
-  layoutFrom: object | null
-  /** A skinned character's eyes without the blink, and where they stray when nothing holds them. */
+  /** Their eyes without the blink, and where they stray when nothing holds them. */
   held: EyePose | null
   wander: Wander
 }
@@ -130,17 +101,14 @@ interface FaceState extends FaceClock {
 export default definePlugin({
   id: 'faces',
   version: '0.1.0',
-  description: 'Нарисованные лица круглых персонажей: мимика, моргание, взгляд, речь',
+  description: 'Лица персонажей: мимика, моргание, взгляд, речь',
 
   setup(api) {
     const cfg = api.config.define(Config)
     const T = api.render.three
     const states = new WeakMap<object, FaceState>()
-    /** Faces holding a picture, with their rig (to free the picture when the rig is gone). */
-    const textures = new Map<FaceState, Obj>()
     let time = 0
     let frameDt = 0
-    let frames = 0
 
     const isObj = (t: Target): t is Obj => (t as Obj).isObject3D === true
     const rootOf = (t: Target): Obj | null => (isObj(t) ? t : (t.view ?? null))
@@ -161,21 +129,8 @@ export default definePlugin({
           lookAt: null,
           height: FACE_HEIGHT,
           head: { turn: 0, up: 0, held: false },
-          skull: undefined,
-          lookX: 0,
-          lookY: 0,
           blinkIn: 1 + Math.random() * 3,
           blinkLeft: 0,
-          mouth: 0,
-          canvas: null,
-          texture: null,
-          key: -1,
-          shownExpr: null,
-          prevCanvas: null,
-          prevTexture: null,
-          fade: 1,
-          layout: null,
-          layoutFrom: null,
           held: null,
           wander: { x: 0, y: 0, next: 1 },
         }
@@ -236,20 +191,9 @@ export default definePlugin({
         }
     })
 
-    // --- every frame: pose, then repaint the faces whose picture changed -----------------------------
-    const pose: FacePose = { expr: 'neutral', blink: 0, speaks: false, quiet: false, meets: false, mouth: 0, round: false, brow: 0, lookX: 0, lookY: 0 }
+    // --- every frame: what each face does -------------------------------------------------------------
     const v = new T.Vector3()
     const blinkRange: [number, number] = [2, 5]
-    /** The face as this character wears it: the head's layout with their own style over it. */
-    const layoutOf = (s: FaceState, slot: FaceSlot, root: Obj): FaceSlot['face'] => {
-      const own = root.userData.faceStyle as Record<string, string | number | boolean> | undefined
-      if (!own) return slot.face
-      if (s.layoutFrom !== own || !s.layout) {
-        s.layoutFrom = own
-        s.layout = { ...slot.face, style: { ...slot.face.style, ...own } }
-      }
-      return s.layout
-    }
     const aim: FaceAim = { expr: 'neutral', lookX: 0, lookY: 0, blink: 0, speaks: false, quiet: false, meets: false, talk: 0, round: 0, beat: 0 }
     const chance = () => Math.random()
     /** The lips on by a frame: with the letters typed, or the line's own when nobody types it. */
@@ -308,116 +252,6 @@ export default definePlugin({
       }
       playEyes(shown, (s.held ??= { ...shown }), aim, frameDt)
     }
-    const paint = (slot: FaceSlot) => {
-      const root = slot.root
-      if (!root.visible) return
-      const s = stateOf(root)
-      // size on screen → picture size
-      const e = slot.mesh.matrixWorld.elements
-      const scale = Math.hypot(e[0]!, e[1]!, e[2]!)
-      const px = slot.face.size[0] * scale * ((root.userData.pixelsPerBlock as number | undefined) ?? api.render.pixelsPerBlock) * cfg.detail
-      if (!(px > 0)) return // not placed yet
-      const res = Math.min(cfg.maxSize, Math.max(cfg.minSize, 2 ** Math.ceil(Math.log2(Math.max(1, px)))))
-      // eyes towards what they look at, in the head's own space (front = +z)
-      let lx = 0
-      let ly = 0
-      const atObj = s.lookAt ? rootOf(s.lookAt) : null
-      s.height = e[13]! + e[5]! * slot.face.center[1] - root.getWorldPosition(v).y
-      speak(s)
-      if (atObj) {
-        facing(root, atObj)
-        v.y -= s.height
-      }
-      const turned = s.head.held
-      headTo(s.head, atObj ? v : null, moodLift(s.expr ?? s.mood) * cfg.headMood, cfg, frameDt)
-      if (s.skull === undefined) s.skull = root.getObjectByName('head') ?? null
-      if (s.skull && (turned || s.head.held)) {
-        // (whoever moves the rig has bowed and tilted the head for this frame already)
-        s.skull.rotation.y = (s.head.turn * Math.PI) / 180
-        s.skull.rotation.x -= ((s.head.up - s.lips.beat * cfg.headBeat) * Math.PI) / 180
-      }
-      if (atObj) {
-        atObj.getWorldPosition(v)
-        v.y += stateOf(atObj).height
-        slot.mesh.worldToLocal(v)
-        const d = Math.max(1, Math.hypot(v.x, v.z))
-        lx = Math.max(-1, Math.min(1, (v.x / d) * 2)) * cfg.lookAmount
-        ly = Math.max(-1, Math.min(1, (v.y - slot.face.center[1]) / d)) * cfg.lookAmount
-      }
-      // ease the eyes (quantized below, so they move in small steps, not every frame)
-      s.lookX += (lx - s.lookX) * 0.2
-      s.lookY += (ly - s.lookY) * 0.2
-      if (s.expr && time > s.until) s.expr = null
-      pose.expr = s.expr ?? s.mood
-      stepBlink(s, frameDt, chance, blinkRange)
-      // all continuous: a blink closes and opens, lips move smoothly, eyes glide (fine steps)
-      const blink = (pose.expr === 'happy' && !atObj) || pose.expr === 'joy' ? 0 : blinkAmount(s)
-      const bq = Math.round(blink * 8)
-      s.mouth += (s.lips.open - s.mouth) * (1 - Math.exp(-frameDt / LIPS))
-      const mq = Math.round(s.mouth * 8)
-      const up = Math.round(s.lips.beat * 4)
-      pose.speaks = s.talking
-      pose.quiet = s.listens || s.done
-      pose.meets = !!atObj
-      pose.round = s.lips.round > 0.5
-      pose.brow = up / 4
-      const how = up * 16 + Number(pose.meets) * 8 + Number(pose.speaks) * 4 + Number(pose.quiet) * 2 + Number(pose.round)
-      const qx = Math.round(s.lookX * 16)
-      const qy = Math.round(s.lookY * 16)
-      pose.blink = bq / 8
-      pose.mouth = mq / 8
-      pose.lookX = qx / 16
-      pose.lookY = qy / 16
-      // a new expression fades in over the old one
-      if (s.fade < 1) {
-        s.fade = Math.min(1, s.fade + frameDt / 0.2)
-        slot.fadeFrom(s.prevTexture, s.fade)
-      }
-      const key = (((((EXPRESSIONS.indexOf(pose.expr) * 9 + bq) * 9 + mq) * 80 + how) * 33 + qx + 16) * 33 + qy + 16) * 2048 + res
-      if (key === s.key) return
-      s.key = key
-      const h = Math.max(8, Math.round((res * slot.face.size[1]) / slot.face.size[0]))
-      // (given another size, a canvas is blank: there is no old face on it)
-      const same = s.canvas?.width === res
-      if (!s.canvas || !same) {
-        s.canvas ??= document.createElement('canvas')
-        s.canvas.width = res
-        s.canvas.height = h
-        s.texture?.dispose()
-        s.texture = new T.CanvasTexture(s.canvas)
-        s.texture.colorSpace = T.SRGBColorSpace
-        s.texture.generateMipmaps = false
-        s.texture.minFilter = T.LinearFilter
-        textures.set(s, root)
-      }
-      if (!same && s.shownExpr !== pose.expr && s.fade < 1) {
-        s.fade = 1
-        slot.fadeFrom(null, 1)
-      }
-      if (s.shownExpr !== null && s.shownExpr !== pose.expr && same) {
-        // keep the old face to fade from
-        s.prevCanvas ??= document.createElement('canvas')
-        if (s.prevCanvas.width !== res || s.prevCanvas.height !== h) {
-          s.prevCanvas.width = res
-          s.prevCanvas.height = h
-          s.prevTexture?.dispose()
-          s.prevTexture = new T.CanvasTexture(s.prevCanvas)
-          s.prevTexture.colorSpace = T.SRGBColorSpace
-          s.prevTexture.generateMipmaps = false
-          s.prevTexture.minFilter = T.LinearFilter
-        }
-        const pg = s.prevCanvas.getContext('2d')!
-        pg.clearRect(0, 0, res, h)
-        pg.drawImage(s.canvas, 0, 0)
-        s.prevTexture!.needsUpdate = true
-        s.fade = 0
-        slot.fadeFrom(s.prevTexture, 0)
-      }
-      s.shownExpr = pose.expr
-      drawFace(s.canvas.getContext('2d')!, res, h, layoutOf(s, slot, root), pose)
-      s.texture!.needsUpdate = true
-      slot.picture(s.texture)
-    }
     api.systems.add({
       id: 'faces',
       phase: 'render',
@@ -430,34 +264,10 @@ export default definePlugin({
           control.talk(who, false)
           saying.delete(who)
         }
-        // now and then: free the pictures of characters that are gone
-        if (++frames % 300 === 0) {
-          for (const [s, root] of textures) {
-            let top: Obj = root
-            while (top.parent) top = top.parent
-            if ((top as { isScene?: boolean }).isScene) continue
-            s.texture?.dispose()
-            s.prevTexture?.dispose()
-            s.texture = null
-            s.prevTexture = null
-            s.prevCanvas = null
-            s.canvas = null
-            s.key = -1
-            textures.delete(s)
-          }
-        }
         blinkRange[0] = cfg.blinkMin
         blinkRange[1] = Math.max(cfg.blinkMin, cfg.blinkMax)
-        api.render.models.eachFace(paint)
         api.render.models.eachEyes(play)
       },
-    })
-    api.onDispose(() => {
-      for (const s of textures.keys()) {
-        s.texture?.dispose()
-        s.prevTexture?.dispose()
-      }
-      textures.clear()
     })
   },
 })

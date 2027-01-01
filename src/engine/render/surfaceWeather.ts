@@ -11,7 +11,8 @@ import { createSnowShed, SNOW_SHED_BARE, SNOW_SHED_SPOTS } from './snowShed'
  * The weather on things standing outdoors (houses, trees, rocks, furniture): snow on what faces up,
  * wet surfaces darker with a sheen of the sun and the sky, and the warm light of lamps near them.
  * The ground has its own snow and puddles (terrainMaterial.ts) and shares the lamps; so do people, animals
- * and what grows in the lawn, which take nothing else of this (lampShade.ts).
+ * and what grows in the lawn, which take nothing else of this (lampShade.ts): the snow and the water on people are
+ * their own (wornWeather.ts).
  *
  * Wraps a lit material that is already `stylize`d (it reads the world position of the bounced light).
  * A material may define `SNOW_CAP_HEIGHT` (a GLSL float in its fragment shader: how high up the thing a point is,

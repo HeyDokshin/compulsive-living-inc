@@ -2,6 +2,8 @@
  * The shop's five levels and Тоша walking along (pure, tested in tests/plugins/shop/shop.test.ts).
  */
 
+import { findPath } from '@sdk'
+
 /** How many goods a shelf shows at a level: `levels[level - 1]` (0 = all of them, −1 = no such shelf yet). */
 export function shelfCount(shelf: { count: number; levels?: number[] }, level: number): number | null {
   if (!shelf.levels?.length) return shelf.count
@@ -56,6 +58,22 @@ export function followSpot(player: Spot & { rotY: number }, free: (x: number, z:
     return true
   }
   return false
+}
+
+/**
+ * The cells Тоша goes by to whoever calls her from across the shop: round the counters, to one beside them that is at
+ * least `apart` and at most `near` from where they stand; null when there is no way.
+ */
+export function wayTo(from: Spot, to: Spot, free: (x: number, z: number) => boolean, apart: number, near: number): Spot[] | null {
+  const cell = (s: Spot): Spot => ({ x: Math.floor(s.x), z: Math.floor(s.z) })
+  return findPath(cell(from), {
+    target: cell(to),
+    canStep: (_, c) => free(c.x, c.z),
+    isGoal: (c) => {
+      const far = Math.hypot(c.x + 0.5 - to.x, c.z + 0.5 - to.z)
+      return far >= apart && far <= near
+    },
+  })
 }
 
 /**

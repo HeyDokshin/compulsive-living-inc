@@ -1,10 +1,16 @@
 import { t, locale, type Finish, type PluginApi, type Services, type Signal } from '@sdk'
 import { wallColumn } from '@shared/roomWalls'
 import type { Album, Trade } from './progress'
-import { CRAFTS, LOOM, POT, WITHY, craftPose, freshCraft, freshPose, headTurn, stepCraft } from './craft'
+import { CRAFTS } from './craft'
+import { clearForeground, showAll, topsOf, type Bench, type Cut } from './foreground'
+import type { Settings } from './index'
+import { setMentor, type Doing, type Mentor } from './mentor'
 export const hall = 'workshops:hall'
 const floor = 8
 const door = 8
+/** What is shown on the counter is small, on the other benches bigger: about so high (blocks). */
+const SMALL = 0.5
+const BIG = 0.9
 // Leave clearance for the tail and ears while turning at the counter.
 export const aisleOffset = 0.38
 const cell = (x: number, z: number) => z * 16 + x
@@ -75,18 +81,8 @@ export function workstation(hour: number) {
   if (hour >= 15 && hour < 19) return WORK_END
   return 7
 }
-export interface CraftPace {
-  /** Seconds one cycle of the work takes. */
-  cycle: number
-  /** Seconds the tool takes to stop for a talk, and to start again. */
-  settle: number
-  /** How far the head turns to the hero before the body follows (radians). */
-  headTurn: number
-  /** How fast the paws go to the tool and back to the sides (1/s). */
-  reach: number
-}
-/** The rooms, and who is at the counter of the one the player is in. */
-export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string, artisan: boolean) => void, cfg: { craft: CraftPace; wallHeight: number }) {
+/** The rooms, and who is at the counter of the one the player is in. `talkOf`: in whose workshop the open talk is (a trade's id). */
+export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: string, artisan: boolean) => void, talkOf: () => string | null, cfg: Settings) {
   const trades = () => api.registry('workshops:trades').all()
   const defined = new Set<string>()
   const define = () => {
@@ -104,39 +100,65 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     oz = 0
   const stands = new Map<number, Stand>()
   let shell: ReturnType<Services['rooms:kit']['build']> | undefined
-  type Obj = (typeof group.children)[number]
-  let mentor: Obj | undefined
-  let tool: Obj | undefined
-  let trade: Trade | undefined
+  let mentor: Mentor | undefined
+  /** The benches of the workshop, with what stands on them. */
+  const benches: Bench[] = []
   let elapsed = 0
   let artisan: Stand | undefined
-  // the work at the tool: where it is in its cycle, how much of the pose the mentor has taken up
-  const craft = freshCraft()
-  const pose = freshPose()
-  const turn = { head: 0, body: 0 }
-  let atWork = 0
-  let look = 0
+  const doing: Doing = { talking: false, near: null, working: false, facing: 0 }
+  /** The things of the room put away, and who keeps it. */
+  const empty = () => {
+    mentor?.remove()
+    mentor = undefined
+    artisan = undefined
+    group.clear()
+    stands.clear()
+    benches.length = 0
+  }
   const clear = () => {
     shell?.dispose()
     shell = undefined
-    group.clear()
-    stands.clear()
-    mentor = undefined
-    tool = undefined
-    trade = undefined
-    artisan = undefined
-    atWork = 0
+    empty()
     elapsed = 0
     active = ''
   }
   api.onDispose(clear)
+  /** The mentor at their place for this hour, and the tool in front of the one at the work end, turned the way they face there. */
+  const seat = (s: Stand, trade: Trade) => {
+    mentor = setMentor(api, trade, floor, cfg)
+    artisan = s
+    const { obj, tool } = mentor
+    obj.position.z = tool.position.z = oz + s.z + 0.5 - aisleOffset
+    tool.position.x = workX() + CRAFTS[trade.craft].at
+    tool.rotation.y = Math.PI / 2
+    const player = api.entities.player()?.transform
+    let start = workstation(api.time.hour)
+    if (player && Math.abs(player.z - obj.position.z) < 1 && Math.abs(player.x - (ox + start + 0.5)) < 1) start = start === 7 ? 5 : 7
+    moveStand(start)
+    obj.position.x = ox + start + 0.5
+    if (start === WORK_END) obj.rotation.y = tool.rotation.y
+    group.add(obj, tool)
+  }
+  /** Where the mentor stands to work. */
+  const workX = () => ox + WORK_END + 0.5
+  const moveStand = (x: number) => {
+    if (!artisan) return
+    stands.delete(cell(artisan.x, artisan.z))
+    artisan.x = x
+    stands.set(cell(x, artisan.z), artisan)
+  }
   const draw = () => {
-    group.clear()
-    stands.clear()
+    empty()
+    const trade = trades().find((b) => b.id === active)
     for (const s of layout(trades(), active, book.peek())) {
       stands.set(cell(s.x, s.z), s)
       const id = s.model
-      if (s.bare) continue
+      // (the tool comes with the mentor)
+      if (s.bare || s.tool) continue
+      if (s.mentor) {
+        if (trade) seat(s, trade)
+        continue
+      }
       if (s.prop) {
         if (s.prop === true || !id) continue
         const piece = api.render.models.voxel(id)
@@ -146,30 +168,11 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
         continue
       }
       const ref = active === hall && id ? api.registry('items').get(id)?.model : id
-      const rigged = s.mentor || s.tool
-      const obj = rigged ? api.render.models.rig(id!) : api.render.models.voxel(ref ?? 'museum:placard', { finish: s.finish, shadow: false })
-      obj.position.set(ox + s.x + 0.5, floor + (rigged ? 0 : 1), oz + s.z + 0.5)
-      if (s.tool) {
-        // in front of the mentor as they stand at the work end, turned the way they face
-        trade = trades().find((b) => b.id === active)
-        obj.position.set(ox + WORK_END + 0.5 + (trade ? CRAFTS[trade.craft].at : 0), floor, oz + s.z + 0.5 - aisleOffset)
-        obj.rotation.y = Math.PI / 2
-        tool = obj
-      } else if (s.mentor) {
-        // lean over the work in their own frame: forward, whichever way they face
-        obj.rotation.order = 'YXZ'
-        obj.position.z -= aisleOffset
-        artisan = s
-        mentor = obj
-        const player = api.entities.player()?.transform
-        let start = workstation(api.time.hour)
-        if (player && Math.abs(player.z - obj.position.z) < 1 && Math.abs(player.x - (ox + start + 0.5)) < 1) start = start === 7 ? 5 : 7
-        stands.delete(cell(s.x, s.z))
-        s.x = start
-        stands.set(cell(s.x, s.z), s)
-        obj.position.x = ox + start + 0.5
-      } else if (active === hall || s.desk) obj.scale.setScalar(0.62)
+      const obj = api.render.models.voxel(ref ?? 'museum:placard', { finish: s.finish, shadow: false })
+      obj.position.set(ox + s.x + 0.5, floor + 1, oz + s.z + 0.5)
+      if (active === hall || s.desk) obj.scale.setScalar(0.62)
       group.add(obj)
+      if (active !== hall) benches.push({ x: obj.position.x, z: obj.position.z, high: s.desk ? SMALL : BIG, thing: obj })
     }
   }
   const build = () => {
@@ -266,80 +269,48 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       api.ui.toast(t(s.label) + ' · ' + (name ? t(name) : locale.value === 'en' ? 'Awaiting submission' : 'Ждём работы'))
     },
   })
+  /** The mentor's day: at the counter, now and then a short trip for supplies during lessons, by the hour a while at the tool. */
+  const keep = (m: Mentor, at: Stand, dt: number, player: Readonly<{ x: number; y: number; z: number }>) => {
+    elapsed += dt
+    const { position } = m.obj
+    const dx = player.x - position.x
+    const dz = player.z - position.z
+    const talking = talkOf() === active
+    const near = dx * dx + dz * dz < cfg.keeper.near ** 2
+    const home = workstation(api.time.hour)
+    const trip = elapsed % 36 >= 22
+    const station = trip ? (home === 7 ? (Math.floor(elapsed / 36) % 2 ? 9 : 5) : 7) : home
+    // with someone there they stay where they are; from the tool they step back to talk (the arm hanging by the side would be in it)
+    const atTool = at.x === WORK_END
+    const goal = atTool && (talking || near) ? workX() - (talking ? cfg.keeper.stepBack : 0) : talking || near ? position.x : ox + station + 0.5
+    const delta = goal - position.x
+    const dir = Math.sign(delta)
+    const step = m.ready(dir) ? dir * Math.min(Math.abs(delta), dt * cfg.keeper.pace, 0.15) : 0
+    position.x = Math.abs(delta) <= Math.abs(step) ? goal : position.x + step
+    const x = Math.floor(position.x - ox)
+    if (x !== at.x) moveStand(x)
+    doing.talking = talking
+    doing.near = talking || near ? player : null
+    doing.working = !talking && !delta && position.x === workX()
+    doing.facing = dir ? (dir * Math.PI) / 2 : near ? Math.atan2(dx, dz) : at.x === 5 ? -Math.PI / 2 : at.x === WORK_END ? Math.PI / 2 : 0
+    m.update(dt, doing)
+    // (not before the camera has let go of them: till then it still cuts through what is nearest to it)
+    if (!talking && api.render.camera.shotWeight === 0) showAll(benches)
+  }
   api.systems.add({
     id: 'workshopDoor',
-    phase: 'update',
+    phase: 'render',
+    before: ['faces:faces'],
     run: ({ dt }) => {
-      if (!active || api.interiors.changing) return
+      if (!active) return
       const p = api.entities.player()
       if (!p) return
-      if (mentor && artisan) {
-        elapsed += dt
-        const dx = p.transform.x - mentor.position.x,
-          dz = p.transform.z - mentor.position.z
-        const talking = dx * dx + dz * dz < 6.25
-        // Return to the desk between tasks, and take a short trip for supplies during lessons.
-        const home = workstation(api.time.hour)
-        const trip = elapsed % 36 >= 22
-        const destination = trip ? (home === 7 ? (Math.floor(elapsed / 36) % 2 ? 9 : 5) : 7) : home
-        const delta = ox + destination + 0.5 - mentor.position.x
-        const step = Math.sign(delta) * Math.min(Math.abs(delta), dt * 1.65, 0.15)
-        const moving = !talking && step !== 0
-        if (moving) {
-          mentor.position.x += step
-          const x = Math.floor(mentor.position.x - ox)
-          if (x !== artisan.x) {
-            stands.delete(cell(artisan.x, artisan.z))
-            artisan.x = x
-            stands.set(cell(x, artisan.z), artisan)
-          }
-        }
-        const facing = talking
-          ? Math.atan2(dx, dz)
-          : moving
-            ? (Math.sign(step) * Math.PI) / 2
-            : artisan.x === 5
-              ? -Math.PI / 2
-              : artisan.x === WORK_END
-                ? Math.PI / 2
-                : 0
-        // at the tool the work goes on; a talk stops it where it is, and only the head comes round
-        const pace = cfg.craft
-        const working = !!trade && !moving && delta === 0 && destination === WORK_END
-        const kind = trade?.craft ?? 'throw'
-        stepCraft(craft, dt, talking || !working, pace)
-        craftPose(kind, craft, pose)
-        atWork += ((working ? 1 : 0) - atWork) * (1 - Math.exp(-dt * pace.reach))
-        if (working && talking) look = Math.atan2(dx, dz) - Math.PI / 2
-        headTurn(look, pace.headTurn, turn)
-        const heed = working ? craft.hold * craft.hold * (3 - 2 * craft.hold) : 0
-        const want = working ? Math.PI / 2 + turn.body * heed : facing
-        const off = want - mentor.rotation.y
-        mentor.rotation.y += Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * 9))
-        mentor.position.y = floor + (moving ? 0.047 * Math.abs(Math.sin(elapsed * 8)) : 0)
-        const sorting = !moving && !talking && artisan.x === 5 ? 0.12 * (1 + Math.sin(elapsed * 4)) : 0
-        mentor.rotation.x = sorting + pose.lean * atWork
-        mentor.scale.y = 1 + 0.016 * Math.sin(elapsed * 3)
-        const head = mentor.getObjectByName('head')
-        if (head) head.rotation.set(pose.nod * atWork, turn.head * heed, 0)
-        mentor.getObjectByName('armL')?.rotation.set(pose.armL.pitch * atWork, 0, pose.armL.spread * atWork)
-        mentor.getObjectByName('armR')?.rotation.set(pose.armR.pitch * atWork, 0, pose.armR.spread * atWork)
-        const part = tool?.getObjectByName('work')
-        if (part) {
-          // the tool's parts are placed in its own voxels
-          const voxel = 1 / (part.parent?.scale.x ?? 1)
-          if (kind === 'throw') {
-            part.scale.y = (POT.low + (POT.high - POT.low) * pose.work) / POT.drawn
-            part.rotation.y = pose.spin
-          } else if (kind === 'weave') {
-            part.position.x = pose.slide * LOOM.reach * voxel
-            const beam = tool!.getObjectByName('beam')
-            if (beam) beam.position.z = -pose.work * LOOM.beat * voxel
-          } else part.rotation.z = WITHY.up + (WITHY.down - WITHY.up) * pose.work
-        }
-      }
+      if (mentor && artisan) keep(mentor, artisan, dt, p.transform)
+      if (api.interiors.changing) return
       if (Math.floor(p.transform.x) === ox + door && Math.floor(p.transform.z) === oz + 15) api.interiors.exit(p)
     },
   })
-  return () => (mentor ? { room: active, mentor } : null)
+  const before = (shot: Cut) => clearForeground(shot, benches, floor)
+  const tops = (x: number, z: number) => topsOf(benches, x, z)
+  return () => (mentor ? { room: active, mentor: mentor.obj, before, tops } : null)
 }

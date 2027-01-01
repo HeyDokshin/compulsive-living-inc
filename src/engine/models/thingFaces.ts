@@ -11,7 +11,8 @@ export interface Solid {
 /** What a thing is like to touch, whatever it is drawn from: every part of its model as it stands still, in one. */
 export async function solidOf(library: ModelLibrary, spec: ModelSpec): Promise<Solid | null> {
   const parts: Array<{ geo: BufferGeometry; scale: number; at: readonly [number, number, number] }> = []
-  if (!spec.ref) return null
+  // (a character moves: it has no faces that stay)
+  if (!spec.ref || spec.shape === 'skinned') return null
   if (spec.shape === 'rig')
     library.rigGeometry(
       spec.ref,
