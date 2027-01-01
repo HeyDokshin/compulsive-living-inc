@@ -17,12 +17,25 @@ export interface Cut {
 export interface Bench {
   readonly x: number
   readonly z: number
+  /** About so high is what is shown on it (blocks). */
+  readonly high?: number
   readonly thing: { visible: boolean }
+}
+
+/** How high (blocks over the floor) what stands at the point (x, z) reaches: a bench with what is on it; not told of anything else. */
+export function topsOf(benches: readonly Bench[], x: number, z: number): number | undefined {
+  for (const b of benches) {
+    const dx = Math.abs(b.x - x)
+    const dz = Math.abs(b.z - z)
+    if (dx <= 0.5 && dz <= 0.5) return HIGH + (dx < WIDE && dz < WIDE ? (b.high ?? 0) : 0)
+  }
 }
 
 /** A bench is a block high, and nothing on one is taller than this (blocks). */
 const HIGH = 1
 const THING = 1.5
+/** It goes so far from the middle of its cell. */
+const WIDE = 0.3
 /** Its top slab is drawn this far past its cell (`rooms/walls.ts`), and the cut keeps this far from what is drawn. */
 const OVERHANG = 0.01
 const SLACK = 0.02

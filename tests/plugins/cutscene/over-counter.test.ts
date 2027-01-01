@@ -3,7 +3,7 @@ import JSON5 from 'json5'
 import { describe, expect, it } from 'vitest'
 import { clearest, clearView, fromBehind, keepSide, keepWhole, turnedAway } from '../../../src/plugins/cutscene/clearView'
 import { angleDiff, cheatTo, shotFor, type Shot, type ShotInput } from '../../../src/plugins/cutscene/shot'
-import { ON_TILL, planShop, reaches, TILL_TOP } from '../../../src/plugins/shop/layout'
+import { ON_TILL, planShop, post, reaches, TILL_TOP } from '../../../src/plugins/shop/layout'
 import type { PluginApi } from '../../../src/sdk'
 import { repoText } from '../../helpers/content'
 
@@ -14,7 +14,7 @@ const RISES = [0, 8, 16, 20, 24, 28, 32]
 const TURNED = 2
 const FRONT = 75
 const FLOOR = 8
-const EYES = 1.05
+const EYES = 0.96
 const looks = { facing: 24, cheat: 82, eyeHeight: EYES }
 
 type Spot = readonly [x: number, z: number]
@@ -99,9 +99,10 @@ const faceOf = (s: Shot, [x, z]: Spot, [tx, tz]: Spot, things: readonly Box[]) =
   const off = lens.half / s.zoom / lens.spread
   const from = [s.x + Math.sin(yaw) * Math.cos(pitch) * off, s.y + Math.sin(pitch) * off, s.z + Math.cos(yaw) * Math.cos(pitch) * off] as const
   const seen = [
-    [-0.15, 1.05, 0.27],
-    [0.15, 1.05, 0.27],
-    [0, 0.97, 0.32],
+    // (the lowest of the heroes and the keepers)
+    [-0.12, 0.95, 0.25],
+    [0.12, 0.95, 0.25],
+    [0, 0.86, 0.28],
   ].map(([side, y, ahead]) => {
     const at = [x + Math.cos(head) * side! + Math.sin(head) * ahead!, FLOOR + y!, z - Math.sin(head) * side! + Math.cos(head) * ahead!] as const
     for (let k = 0; k < 1; k += 0.002) {
@@ -117,21 +118,24 @@ describe('a talk before the till of the shop', () => {
   const plan = planShop(0, 0)
   const tops = (x: number, z: number) => reaches(plan, x, z)
   const till: Box[] = [[4, 3, 8, 4, TILL_TOP], ...ON_TILL]
-  const places = Array.from({ length: 15 }, (_, i) => 4.3 + i * 0.25).flatMap((x) => [-1.38, 1.38].map((by) => [x, by] as const))
-  const shots = places.map(([x, by]) => {
-    const [hero, tosha] = [[x, 4.5] as const, [x + by, 4.5] as const]
+  const places = Array.from({ length: 15 }, (_, i) => 4.3 + i * 0.25)
+  const shots = places.map((x) => {
+    const stand = { x: 0, z: 0 }
+    post(plan, { x, z: 4.5 }, stand)
+    // (the player has stepped up to the till)
+    const [hero, tosha] = [[x, 4.45] as const, [stand.x, stand.z] as const]
     const { shot } = filmed((u, v) => tops(u + 0.5, v + 0.5) !== undefined, hero, tosha, undefined, tops)
-    return { at: `the player at ${x}, Tosha ${by}`, shot, faces: [faceOf(shot, hero, tosha, till), faceOf(shot, tosha, hero, till)] }
+    return { at: `the player at ${x}`, shot, faces: [faceOf(shot, hero, tosha, till), faceOf(shot, tosha, hero, till)] }
   })
 
-  it('shows both faces, neither from behind, wherever in the aisle they stand', () => {
-    for (const { at, faces } of shots)
+  it('shows all of both faces, neither from behind, wherever along it they stand', () => {
+    for (const { at, shot, faces } of shots) {
+      expect(shot.pitch, at).toBeLessThanOrEqual(28)
       for (const { seen, round } of faces) {
         expect(round, at).toBeLessThan(60)
-        expect(seen, at).toBeGreaterThanOrEqual(2)
+        expect(seen, at).toBe(3)
       }
-    // (the boxes are a little wider than the things: in a few places a corner of one is before an eye or a mouth)
-    expect(shots.filter((s) => s.faces.some((f) => f.seen < 3)).length).toBeLessThanOrEqual(5)
+    }
   })
 
   it('cuts neither the till nor what stands on it open', () => {
@@ -172,19 +176,20 @@ describe('a talk over a desk', () => {
   /** The keeper sits behind it with their back to the wall. */
   const desk = (x: number, z: number) => z === 2 && x >= 7 && x <= 10
   it.each([
-    ['across', [9, 3.3]],
-    ['from the left', [8.1, 3.3]],
-    ['from the right', [9.9, 3.3]],
-    ['at the left end', [6.7, 3.3]],
-    ['at the right end', [11.3, 3.3]],
-  ] as const)('is filmed from before it, as low as any: the player stands %s', (_, hero) => {
+    ['across', [9, 3.45]],
+    ['from the left', [8.1, 3.45]],
+    ['from the right', [9.9, 3.45]],
+    ['at the left end', [6.7, 3.45]],
+    ['at the right end', [11.3, 3.45]],
+  ] as const)('is filmed from before it, hardly from higher than usual: the player stands %s', (_, hero) => {
     const { shot, rise } = filmed(desk, hero, [9, 1.3], 0)
     expect(Math.abs(angleDiff(shot.yaw, 0))).toBeLessThanOrEqual(FRONT)
-    expect(rise).toBe(0)
+    expect(rise).toBeLessThanOrEqual(8)
   })
 
   it('from the end of a bench the hero is not filmed through it', () => {
-    const [hero, mentor] = [[5.7, 6.7] as const, [7.5, 5.12] as const]
+    // (the player has stepped back from its edge: `elbow`)
+    const [hero, mentor] = [[5.55, 6.7] as const, [7.5, 5.12] as const]
     const { shot } = filmed((x, z) => z === 6 && x >= 6 && x <= 8, hero, mentor, 0)
     const bench: Box[] = [[6, 6, 9, 7, 1]]
     expect(faceOf(shot, hero, mentor, bench).seen).toBeGreaterThanOrEqual(2)
@@ -193,14 +198,14 @@ describe('a talk over a desk', () => {
 
   it('whoever sits raised behind it is seen over it no worse than standing', () => {
     for (const x of [8.1, 9, 9.9]) {
-      const [stands, sits] = [0, 0.3].map((seat) => filmed(desk, [x, 3.3], [9, 1.3], 0, undefined, seat))
+      const [stands, sits] = [0, 0.3].map((seat) => filmed(desk, [x, 3.45], [9, 1.3], 0, undefined, seat))
       expect(sits!.rise).toBe(0)
       expect(sits!.hidden).toBeLessThanOrEqual(stands!.hidden)
     }
   })
 
   it('the side taken is kept as the player steps up, when the usual view is square to neither', () => {
-    const taken = filmed(desk, [10.65, 3.3], [9, 1.3], 0)
+    const taken = filmed(desk, [10.65, 3.45], [9, 1.3], 0)
     for (const step of [-0.3, -0.1, 0.1, 0.3]) {
       const input: ShotInput = { ...taken, px: taken.px + step, pz: taken.pz - step }
       keepSide(Object.assign(input, { px: taken.px, pz: taken.pz }), shotFor)

@@ -5,7 +5,7 @@ import { angleDiff, cheatTo, type Lens, type Shot, type ShotInput } from './shot
 /** A face is about so wide to each side (blocks), so far before the middle of the head, and the mouth is so far under the eyes. */
 const ACROSS = 0.22
 const AHEAD = 0.28
-const MOUTH = 0.13
+const MOUTH = 0.1
 /** Once the body has turned to the camera, the head turns back to the other by up to so much (radians: `faces`, `headTurn`). */
 const HEAD = Math.PI / 12
 /** A counter is so high (blocks) where the room does not tell. */

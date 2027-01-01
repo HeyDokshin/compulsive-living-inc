@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { repoPath, repoText } from '../../helpers/content'
 import { Config } from '../../../src/plugins/shop'
 import { dressingAt, dressingPlace, DressingSchema } from '../../../src/plugins/rooms/dressing'
-import { COUNTER_TOP, goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
+import { COUNTER_TOP, goodSpot, planShop, post, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
 import { followSpot, giveWay, nextLevel, shelfCount, shelfPool, wayTo } from '../../../src/plugins/shop/levels'
 import { fit, ruleFor, ShowSchema } from '../../../src/plugins/shop/showing'
 
@@ -109,6 +109,29 @@ describe('called from across the shop', () => {
       expect(far).toBeGreaterThanOrEqual(0.8)
       expect(far).toBeLessThanOrEqual(1.65)
     }
+  })
+
+  it('goes behind the till when the player stands before it, and not past them', () => {
+    const stand = { x: 0, z: 0 }
+    for (const [x, tosha] of [
+      [4.9, { x: 6.3, z: 4.5 }],
+      [7.2, { x: 5.8, z: 4.5 }],
+      [5.5, { x: 6.5, z: 8.5 }],
+    ] as const) {
+      expect(post(p, { x, z: 4.5 }, stand)).toBe(true)
+      const way = wayTo(tosha, stand, (u, v) => free(u, v) && (u !== Math.floor(x) || v !== 4), 0, 0.75)!
+      const end = way.at(-1)!
+      expect(end.z).toBe(2)
+      expect(Math.abs(end.x + 0.5 - x)).toBeLessThanOrEqual(0.75)
+      expect(way.some((c) => c.x === Math.floor(x) && c.z === 4)).toBe(false)
+    }
+    for (const at of [
+      { x: 3.5, z: 4.5 },
+      { x: 8.5, z: 4.5 },
+      { x: 6, z: 7.5 },
+      { x: 6, z: 2.5 },
+    ])
+      expect(post(p, at, stand)).toBe(false)
   })
 
   it('stays where she is when there is no way', () => {

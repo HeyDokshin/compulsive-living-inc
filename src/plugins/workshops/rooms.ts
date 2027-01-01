@@ -2,12 +2,15 @@ import { t, locale, type Finish, type PluginApi, type Services, type Signal } fr
 import { wallColumn } from '@shared/roomWalls'
 import type { Album, Trade } from './progress'
 import { CRAFTS } from './craft'
-import { clearForeground, showAll, type Bench, type Cut } from './foreground'
+import { clearForeground, showAll, topsOf, type Bench, type Cut } from './foreground'
 import type { Settings } from './index'
 import { setMentor, type Doing, type Mentor } from './mentor'
 export const hall = 'workshops:hall'
 const floor = 8
 const door = 8
+/** What is shown on the counter is small, on the other benches bigger: about so high (blocks). */
+const SMALL = 0.5
+const BIG = 0.9
 // Leave clearance for the tail and ears while turning at the counter.
 export const aisleOffset = 0.38
 const cell = (x: number, z: number) => z * 16 + x
@@ -169,7 +172,7 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
       obj.position.set(ox + s.x + 0.5, floor + 1, oz + s.z + 0.5)
       if (active === hall || s.desk) obj.scale.setScalar(0.62)
       group.add(obj)
-      if (active !== hall) benches.push({ x: obj.position.x, z: obj.position.z, thing: obj })
+      if (active !== hall) benches.push({ x: obj.position.x, z: obj.position.z, high: s.desk ? SMALL : BIG, thing: obj })
     }
   }
   const build = () => {
@@ -308,5 +311,6 @@ export function installRooms(api: PluginApi, book: Signal<Album>, open: (id: str
     },
   })
   const before = (shot: Cut) => clearForeground(shot, benches, floor)
-  return () => (mentor ? { room: active, mentor: mentor.obj, before } : null)
+  const tops = (x: number, z: number) => topsOf(benches, x, z)
+  return () => (mentor ? { room: active, mentor: mentor.obj, before, tops } : null)
 }

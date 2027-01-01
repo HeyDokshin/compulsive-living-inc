@@ -9,7 +9,7 @@ import { t, type Entity, type PluginApi, type ReadonlySignal, type RegistryView,
 import { makeKeeper, type Keeper, type KeeperLook } from '@shared/keeper'
 import { wallColumn } from '@shared/roomWalls'
 import { Display } from './display'
-import { goodSpot, ISLAND_TOP, planShop, reaches, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
+import { goodSpot, ISLAND_TOP, planShop, post, reaches, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
 import { followSpot, giveWay, wayTo, type Spot } from './levels'
 import type { ShowDef } from './showing'
 
@@ -27,6 +27,10 @@ const DOORWAY = 0.05
 const BESIDE = 1.25
 /** …and the cell she comes to is so much nearer (blocks). */
 const ARRIVED = 0.1
+/** So near to her place behind the till she is at it (blocks): right across from them, the camera looks along the till at both. */
+const AT_POST = 0.02
+/** …and the middle of the cell it is in is no further from it than this. */
+const POST_CELL = 0.75
 /** The island's whitewashed planks; the tops of the island and the till. */
 const PLANKS = { material: 'house:panel', color: '#e9dfca' }
 const TOP = { material: 'core:wood', color: '#d8b48a' }
@@ -36,7 +40,7 @@ export interface ShopRoom {
   enter(actor: Entity): void
   /** Тоша inside (for the conversation's close-up), while the shop is shown. */
   keeper(): Obj | null
-  /** …once she is beside whoever talks to her. */
+  /** …once she is where they talk: beside the player, or behind the till they stand at. */
   beside(): Obj | null
   inside(): boolean
   /** How high what stands at a cell reaches (blocks over the floor). */
@@ -203,11 +207,15 @@ export function setupShopRoom(
   }
   // in a scene or a conversation she stays put: they set where the two stand, and the player would back off from her for ever
   const inScene = () => !!api.services.find('scenes:play')?.current.value || api.services.find('cutscene:talk')?.active
-  /** The way she comes by when called, cell by cell, and how long the talk has waited for her (s). */
+  /** The way she walks by, cell by cell, to whom it is (their cell), and how long the talk has waited for her (s). */
   let way: Spot[] | null = null
+  const wayFor = { x: NaN, z: NaN }
   let waited = 0
-  /** She is as near to them as they keep each other company (or the talk waits for her no longer). */
-  const close = (k: Spot, p: Spot) => waited > opts.come.within || Math.hypot(p.x - k.x, p.z - k.z) <= opts.follow.gap * BESIDE
+  /** Her place behind the till, when they stand before it. */
+  const serves = { x: 0, z: 0 }
+  /** She is where they talk: across the till from them, else as near as they keep each other company. */
+  const there = (k: Spot, p: Spot) =>
+    post(plan(), p, serves) ? Math.hypot(serves.x - k.x, serves.z - k.z) <= AT_POST : Math.hypot(p.x - k.x, p.z - k.z) <= opts.follow.gap * BESIDE
   /** How far out (z) one goes through the door; a conversation may have left the player in the doorway, which is not leaving. */
   let leaveAt = -Infinity
   api.systems.add({
@@ -236,28 +244,43 @@ export function setupShopRoom(
       }
       const keeper = tosha.obj
       for (const pl of players) {
-        // called from across the shop she comes round the counters
-        const comes = opts.called() && !inScene() && !close(keeper.position, pl.transform)
-        if (comes) {
-          way ??= wayTo(keeper.position, pl.transform, free, opts.body.apart, opts.follow.gap * BESIDE - ARRIVED)
-          waited = way ? waited + dt : Infinity
-          if (way?.[0] && Math.hypot(way[0].x + 0.5 - keeper.position.x, way[0].z + 0.5 - keeper.position.z) < opts.come.speed * dt) way.shift()
-        } else way = null
-        if (!opts.called()) waited = 0
-        const next = comes ? way?.[0] : undefined
+        const at = pl.transform
+        const called = opts.called()
+        const tills = post(plan(), at, serves)
+        const nearby = there(keeper.position, at)
+        waited = called && !nearby ? waited + dt : 0
+        // not where she should be, she goes there round the counters (called, she hurries)
+        const u = Math.floor(at.x)
+        const v = Math.floor(at.z)
+        if (nearby || inScene()) way = null
+        else if (!way || wayFor.x !== u || wayFor.z !== v) {
+          wayFor.x = u
+          wayFor.z = v
+          const past = (x: number, z: number) => free(x, z) && (x !== u || z !== v)
+          way =
+            (tills
+              ? wayTo(keeper.position, serves, past, 0, POST_CELL)
+              : wayTo(keeper.position, at, past, opts.body.apart, opts.follow.gap * BESIDE - ARRIVED)) ?? []
+        }
+        const speed = called ? opts.come.speed : opts.follow.speed
+        if (way?.[0] && Math.hypot(way[0].x + 0.5 - keeper.position.x, way[0].z + 0.5 - keeper.position.z) < speed * dt) way.shift()
+        const next = way?.[0]
         if (next) {
           goal.x = next.x + 0.5
           goal.z = next.z + 0.5
+        } else if (tills) {
+          goal.x = serves.x
+          goal.z = serves.z
         }
-        // …else walks along: to a spot a little behind and beside the player, when they've moved off
-        const spot = !!next || followSpot(pl.transform, free, opts.follow.gap, goal)
+        // …else she walks along: to a spot a little behind and beside the player, when they've moved off
+        const spot = !!next || tills || followSpot(at, free, opts.follow.gap, goal)
         const gx = goal.x - keeper.position.x
         const gz = goal.z - keeper.position.z
         const far = Math.hypot(gx, gz)
-        const near = Math.hypot(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-        const walking = spot && (!!next || far > 0.15) && near > opts.follow.gap * 0.7 && !inScene()
+        const near = Math.hypot(at.x - keeper.position.x, at.z - keeper.position.z)
+        const walking = spot && (!!next || (tills ? far > AT_POST : far > 0.15 && near > opts.follow.gap * 0.7)) && !inScene()
         if (walking) {
-          const step = Math.min(far, (next ? opts.come.speed : opts.follow.speed) * dt)
+          const step = Math.min(far, speed * dt)
           const nx = keeper.position.x + (gx / far) * step
           const nz = keeper.position.z + (gz / far) * step
           // around the shelves, not through them
@@ -385,7 +408,7 @@ export function setupShopRoom(
     keeper: () => tosha?.obj ?? null,
     beside: () => {
       const p = api.entities.player()?.transform
-      return tosha && p && close(tosha.obj.position, p) ? tosha.obj : null
+      return tosha && p && (waited > opts.come.within || there(tosha.obj.position, p)) ? tosha.obj : null
     },
     inside,
     reaches: (x, z) => reaches(plan(), x, z),

@@ -70,6 +70,15 @@ export function planShop(x0: number, z0: number): ShopPlan {
   }
 }
 
+/** Where Тоша serves whoever stands in the aisle before the till: behind it, across from them (into `out`); false: they are not there. */
+export function post(p: ShopPlan, player: Cell, out: Cell): boolean {
+  const [first, last] = [p.counter[0]!, p.counter.at(-1)!]
+  if (Math.floor(player.z) !== first.z + 1 || player.x < first.x || player.x > last.x + 1) return false
+  out.x = player.x
+  out.z = first.z - 0.5
+  return true
+}
+
 /** Is this a cell of the island's far, higher half? */
 const onStep = (p: ShopPlan, c: Cell): boolean => p.tables.includes(c) && c.z === p.z0 + 5
 

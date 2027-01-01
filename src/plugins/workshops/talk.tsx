@@ -23,6 +23,7 @@ export function setupTalk(d: Desk): void {
     },
     (shot) => atHome()?.before(shot),
     0,
+    (x, z) => atHome()?.tops(x, z),
   )
 }
 

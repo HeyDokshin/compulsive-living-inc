@@ -15,7 +15,8 @@ import { GLADLY } from '@shared/gladly'
 import type { Place } from '@shared/place'
 import { clearest, clearView, fromBehind, keepSide, keepWhole, standing, turnedAway, type Tops } from './clearView'
 import { passers } from './passers'
-import { cheatTo, shotFor, standOff, type Shot, type ShotInput } from './shot'
+import { cheatTo, shotFor, type Shot, type ShotInput } from './shot'
+import { stance } from './stance'
 import { setupVisits } from './visit'
 
 registerStrings('en', {
@@ -105,8 +106,8 @@ const Config = z.object({
   look: z.number().min(0.05).max(2).default(0.2).meta({ step: 0.05 }),
   /** One stands (or sits) higher than the other: the shot widens by this share for a block of that. */
   steep: z.number().min(0).max(2).default(0.45).meta({ label: 'wider on a slope', step: 0.05 }),
-  /** Height of the faces above the feet (blocks). */
-  eyeHeight: z.number().min(0).max(3).default(1.05).meta({ step: 0.05 }),
+  /** How high the eyes of the lowest of them are above the feet (blocks): over a counter all of their face is to be seen. */
+  eyeHeight: z.number().min(0).max(3).default(0.96).meta({ step: 0.05 }),
   /** Everything nearer to the camera than this in front of the nearer of the two (blocks) is cut away. */
   clipMargin: z.number().min(0.2).max(4).default(0.7).meta({ label: 'clip margin', step: 0.05 }),
   /** A tree standing before anything this near to the middle between them (blocks) opens. */
@@ -135,6 +136,8 @@ const Config = z.object({
   /** The pace their legs are made for (blocks/s at `biped.speed` 1). */
   stepPace: z.number().min(0.5).max(8).default(2.4).meta({ label: 'step pace', step: 0.1 }),
   footprint: z.number().min(0.05).max(0.49).default(0.3).meta({ step: 0.01 }),
+  /** In a room they stand so far off the counters (blocks), or the edge of one is before their face. */
+  elbow: z.number().min(0).max(0.5).default(0.45).meta({ step: 0.01 }),
   /** How quickly both turn to face each other (1/s). */
   turnSpeed: z.number().min(0.5).max(30).default(8).meta({ label: 'turn speed', step: 0.5 }),
   /** Both turn from each other towards the camera ("cheating") until it sees them this far from the front (degrees), so
@@ -183,6 +186,9 @@ const GLAD = ['cheer', 'clap', 'wave', 'nod'] as const
 const CALM = ['nod', 'nod', 'wave'] as const
 const NODS = ['nod'] as const
 const RAD = Math.PI / 180
+/** They are where they should be within this (blocks); the other one moved further than that: it is worked out anew. */
+const THERE = 0.02
+const SHIFTED = 0.05
 /** From no higher than usual: under the sky what stands before the two opens. */
 const LEVEL = [0]
 
@@ -265,6 +271,7 @@ export default definePlugin({
       who = t
       framed = false
       stood = false
+      placed = false
       const f = faces()
       if (was) release(was)
       f?.look(t, p)
@@ -384,6 +391,7 @@ export default definePlugin({
     })
 
     // --- every frame: the shot follows the two, they face each other --------------------------------
+    /** Where the player stands in the shot, and where the other one. */
     const p0 = new T.Vector3()
     const n0 = new T.Vector3()
     const lens = { half: 1, spread: 1 }
@@ -442,6 +450,10 @@ export default definePlugin({
     const body = { x: 0, y: 0, z: 0 }
     /** They can come no nearer (or have come): they stand, whatever it is that keeps them off. */
     let stood = false
+    /** It is worked out where the player will stand (`p0`), for the other one being here. */
+    let placed = false
+    const metAt = new T.Vector3()
+    const solid = (x: number, y: number, z: number) => api.world.isSolid(x, y, z)
     api.systems.add({
       id: 'shot',
       phase: 'frame',
@@ -460,22 +472,26 @@ export default definePlugin({
         const dx = n0.x - pt.x
         const dz = n0.z - pt.z
         const dist = Math.hypot(dx, dz)
-        const step = dist > 0.01 ? standOff(dist, cfg.talkDistance, cfg.stepSpeed, dt) : 0
-        // where they stand now, or will once they have stepped up: the shot is of that
+        if (!stood && (!placed || Math.hypot(n0.x - metAt.x, n0.z - metAt.z) > SHIFTED)) {
+          placed = true
+          metAt.copy(n0)
+          p0.set(pt.x, pt.y, pt.z)
+          stance(p0, n0, walker, cfg.talkDistance, cfg.elbow, api.interiors.current ? solid : null)
+        }
         let moving = false
-        if (step === 0) stood ||= dist <= cfg.talkDistance * 2
-        else if (!stood) {
+        const left = Math.hypot(p0.x - pt.x, p0.z - pt.z)
+        if (!stood && left > THERE) {
+          const step = Math.min(1, (cfg.stepSpeed * dt) / left)
           body.x = pt.x
           body.y = pt.y
           body.z = pt.z
-          walker.move(body, (dx / dist) * step, (dz / dist) * step)
-          const left = Math.abs(Math.hypot(n0.x - body.x, n0.z - body.z) - cfg.talkDistance)
-          if (Math.abs(dist - cfg.talkDistance) - left > Math.abs(step) * 0.3) {
+          walker.move(body, (p0.x - pt.x) * step, (p0.z - pt.z) * step)
+          if (left - Math.hypot(p0.x - body.x, p0.z - body.z) > left * step * 0.3) {
             pt.x = body.x
             pt.z = body.z
             moving = true
           } else stood = true
-        }
+        } else stood ||= dist <= cfg.talkDistance * 2
         if (p.biped) p.biped.speed = moving ? cfg.stepSpeed / cfg.stepPace : 0
         const k = Math.min(1, cfg.turnSpeed * dt)
         const at = visits.place
@@ -504,8 +520,6 @@ export default definePlugin({
           lens.spread = Math.tan((c.fov / 2) * RAD)
           if (!framed) {
             // the side it is seen best from, once they have stepped up
-            const near = stood || dist > cfg.talkDistance * 4 ? 1 : cfg.talkDistance / Math.max(dist, 0.1)
-            p0.set(n0.x - dx * near, pt.y, n0.z - dz * near)
             input.px = p0.x
             input.pz = p0.z
             clearest(input, cfg, inside ? cfg.rises : LEVEL, film, hidden)
