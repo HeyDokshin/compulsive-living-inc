@@ -5,7 +5,7 @@ import { repoPath, repoText } from '../../helpers/content'
 import { Config } from '../../../src/plugins/shop'
 import { dressingAt, dressingPlace, DressingSchema } from '../../../src/plugins/rooms/dressing'
 import { COUNTER_TOP, goodSpot, planShop, SHOP_D, SHOP_W } from '../../../src/plugins/shop/layout'
-import { followSpot, giveWay, nextLevel, shelfCount, shelfPool } from '../../../src/plugins/shop/levels'
+import { followSpot, giveWay, nextLevel, shelfCount, shelfPool, wayTo } from '../../../src/plugins/shop/levels'
 import { fit, ruleFor, ShowSchema } from '../../../src/plugins/shop/showing'
 
 describe('the shop room', () => {
@@ -79,6 +79,40 @@ describe('nobody walks through anybody', () => {
     expect(stuck).toEqual({ x: 1, z: 1 })
     const still = { x: 5, z: 5 }
     expect(giveWay(still, { x: 1, z: 1 }, 0.8, () => false)).toBe(true)
+  })
+})
+
+describe('called from across the shop', () => {
+  const p = planShop(0, 0)
+  const solid = new Set([...p.shelves, ...p.tables, ...p.counter, ...p.props].map((c) => `${c.x},${c.z}`))
+  const free = (x: number, z: number) => x > 0 && z > 0 && x < SHOP_W - 1 && z < SHOP_D - 1 && !solid.has(`${x},${z}`)
+
+  it('Тоша comes round the counters to a place beside the player', () => {
+    for (const [player, tosha] of [
+      [
+        { x: 5, z: 4.5 },
+        { x: 6.5, z: 8.5 },
+      ],
+      [
+        { x: 5.5, z: 2.5 },
+        { x: 6.5, z: 7.5 },
+      ],
+      [
+        { x: 2.6, z: 5.5 },
+        { x: 9.4, z: 4.2 },
+      ],
+    ] as const) {
+      const way = wayTo(tosha, player, free, 0.8, 1.65)!
+      expect(way.every((c) => free(c.x, c.z))).toBe(true)
+      const end = way.at(-1)!
+      const far = Math.hypot(end.x + 0.5 - player.x, end.z + 0.5 - player.z)
+      expect(far).toBeGreaterThanOrEqual(0.8)
+      expect(far).toBeLessThanOrEqual(1.65)
+    }
+  })
+
+  it('stays where she is when there is no way', () => {
+    expect(wayTo({ x: 6.5, z: 8.5 }, { x: 5, z: 4.5 }, (x, z) => free(x, z) && z > 7, 0.8, 1.65)).toBeNull()
   })
 })
 

@@ -13,7 +13,7 @@
 import { definePlugin, registerStrings, signal, z, type CameraShot, type Entity, type PluginApi, type Services } from '@sdk'
 import { GLADLY } from '@shared/gladly'
 import type { Place } from '@shared/place'
-import { clearest, clearView, fromBehind, keepSide, standing, type Tops } from './clearView'
+import { clearest, clearView, fromBehind, keepSide, keepWhole, standing, turnedAway, type Tops } from './clearView'
 import { passers } from './passers'
 import { cheatTo, shotFor, standOff, type Shot, type ShotInput } from './shot'
 import { setupVisits } from './visit'
@@ -36,7 +36,7 @@ export interface Cutscene {
    * While window `windowId` is open, it is a conversation with `who()` (an entity or an object of the scene). `frame`: whoever
    * knows the place sets the shot (over the usual one, which comes filled in; `aspect`: the screen's width / height).
    * `front`: where the desk looks (degrees) which they stay behind: they are not filmed from behind.
-   * `tops`: how high the counters there are with what stands on them: the camera looks over the lower ones.
+   * `tops`: how high what stands on the floor of the room reaches: the camera looks over the lower things, and cuts none of them open.
    */
   conversation(windowId: string, who: () => Target | null | undefined, frame?: ((shot: Shot, aspect: number) => void) | null, front?: number, tops?: Tops): void
   /** Start a conversation by hand (it ends with `end`); during one, turn to someone else (the camera moves, no cut). */
@@ -116,11 +116,13 @@ const Config = z.object({
   /** Where the camera may go round them for a clearer view (degrees from square on, at either side)… */
   sides: z.array(z.number().min(-80).max(80)).default([0, 15, -15, 30, -30]),
   /** …and how much must be in the way before it goes to the far side, or this far round (45°). */
-  aside: z.number().min(0).max(20).default(0.8).meta({ step: 0.1 }),
+  aside: z.number().min(0).max(20).default(0.5).meta({ step: 0.1 }),
   /** In a room it may also look down more steeply, over what stands on a counter or a shelf on either side (degrees more)… */
-  rises: z.array(z.number().min(0).max(60)).default([0, 8, 16, 24]),
+  rises: z.array(z.number().min(0).max(60)).default([0, 8, 16, 20, 24, 28, 32]),
   /** …and how much must be in the way before it goes up by 10°. */
-  steeper: z.number().min(0).max(20).default(1.2).meta({ step: 0.1 }),
+  steeper: z.number().min(0).max(20).default(0.7).meta({ step: 0.1 }),
+  /** …and how much before either is filmed 45° further from behind than `facing` (they cannot turn to it all the way). */
+  turned: z.number().min(0).max(20).default(2).meta({ step: 0.1 }),
   /** Whoever stays behind a desk or a bench is seen from no further round than this (degrees from where the desk looks). */
   front: z.number().min(0).max(180).default(75).meta({ step: 1 }),
   /** How quickly the shot goes over to someone else who joins (1/s). */
@@ -386,14 +388,17 @@ export default definePlugin({
     const n0 = new T.Vector3()
     const lens = { half: 1, spread: 1 }
     const input: ShotInput = { px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, viewYaw: 45, flip: false, turn: 0, aspect: 1, low: false, lens, cfg }
-    const hiding = clearView(
-      api,
-      () => cfg.eyeHeight,
-      () => heights.get(window_ ?? ''),
-    )
-    const hidden = (s: ReturnType<typeof shotFor>) => {
+    const tops = () => heights.get(window_ ?? '')
+    const hiding = clearView(api, cfg, lens, tops)
+    const hidden = (s: Shot) => {
       const front = fronts.get(window_ ?? '')
-      return hiding(s, n0, p0) + (front === undefined ? 0 : fromBehind(s.yaw, front, cfg.front))
+      return hiding(s, n0, p0) + turnedAway(s.yaw, n0, p0, cfg.facing, cfg.cheat) * cfg.turned + (front === undefined ? 0 : fromBehind(s.yaw, front, cfg.front))
+    }
+    const film = (i: ShotInput): Shot => {
+      const s = shotFor(i)
+      const known = api.interiors.current ? tops() : undefined
+      if (known) keepWhole(s, lens, i.aspect, Math.min(i.py, i.ny), known)
+      return s
     }
     /** The shot of these two is taken: it stays as it is… */
     let framed = false
@@ -503,13 +508,13 @@ export default definePlugin({
             p0.set(n0.x - dx * near, pt.y, n0.z - dz * near)
             input.px = p0.x
             input.pz = p0.z
-            clearest(input, cfg, inside ? cfg.rises : LEVEL, shotFor, hidden)
+            clearest(input, cfg, inside ? cfg.rises : LEVEL, film, hidden)
             keepSide(input, shotFor)
             startYaw = input.viewYaw
           }
           input.px = pt.x
           input.pz = pt.z
-          Object.assign(goal, shotFor(input))
+          Object.assign(goal, film(input))
           frames.get(window_ ?? '')?.(goal, input.aspect)
           framed = true
         }

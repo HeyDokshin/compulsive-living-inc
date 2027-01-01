@@ -89,10 +89,27 @@ export function goodSpot(p: ShopPlan, c: Cell): GoodSpot {
   }
 }
 
-/** How high (blocks over the floor) what stands at a cell reaches: goods stand all along the shelves and the island, the till is nearly bare. */
+/** What stands on the till (`shop:room` dressing), from the room's corner, and how high it reaches over the floor: the bags, the
+ * balance (its dial, its scales), the register, and from higher levels the day's card and jams. */
+export const ON_TILL: ReadonlyArray<readonly [x0: number, z0: number, x1: number, z1: number, y: number]> = [
+  [4.12, 3.38, 4.62, 3.63, 1.44],
+  [4.93, 3.3, 5.17, 3.6, 1.54],
+  [4.65, 3.3, 5.45, 3.6, 1.3],
+  [5.97, 3.24, 6.64, 3.74, 1.56],
+  [6.9, 3.53, 7.2, 3.77, 1.39],
+  [7.31, 3.56, 7.81, 3.81, 1.23],
+]
+/** The sacks, the stool, the pails and the barrels on the floor are about so high. */
+const ON_FLOOR = 0.8
+
+/** How high (blocks over the floor) what stands at a point of the room reaches, with the goods all along the shelves and the island. */
 export function reaches(p: ShopPlan, x: number, z: number): number | undefined {
-  const here = (c: Cell) => c.x === x && c.z === z
-  if (p.counter.some(here)) return TILL_TOP
+  const here = (c: Cell) => c.x === Math.floor(x) && c.z === Math.floor(z)
+  if (p.counter.some(here)) {
+    const [u, v] = [x - p.x0, z - p.z0]
+    return ON_TILL.find(([x0, z0, x1, z1]) => u > x0 && u < x1 && v > z0 && v < z1)?.[4] ?? TILL_TOP
+  }
+  if (p.props.some(here)) return Math.floor(z) === p.z0 + 1 ? COUNTER_TOP : ON_FLOOR
   const good = p.tables.find(here) ?? p.shelves.find(here)
   return good && goodSpot(p, good).y + GOODS
 }

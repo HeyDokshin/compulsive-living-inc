@@ -10,7 +10,7 @@ import { makeKeeper, type Keeper, type KeeperLook } from '@shared/keeper'
 import { wallColumn } from '@shared/roomWalls'
 import { Display } from './display'
 import { goodSpot, ISLAND_TOP, planShop, reaches, SHOP_TOPS, SHOP_D as D, SHOP_W as W, TILL_TOP, type ShopPlan } from './layout'
-import { followSpot, giveWay } from './levels'
+import { followSpot, giveWay, wayTo, type Spot } from './levels'
 import type { ShowDef } from './showing'
 
 type Three = PluginApi['render']['three']
@@ -23,6 +23,10 @@ export const SHOP_ROOM = 'shop:room'
 const FLOOR = 8
 /** A step this far further out (blocks), from where a conversation left one in the doorway, is leaving. */
 const DOORWAY = 0.05
+/** Within so many of the gaps she follows at she is beside them. */
+const BESIDE = 1.25
+/** …and the cell she comes to is so much nearer (blocks). */
+const ARRIVED = 0.1
 /** The island's whitewashed planks; the tops of the island and the till. */
 const PLANKS = { material: 'house:panel', color: '#e9dfca' }
 const TOP = { material: 'core:wood', color: '#d8b48a' }
@@ -32,6 +36,8 @@ export interface ShopRoom {
   enter(actor: Entity): void
   /** Тоша inside (for the conversation's close-up), while the shop is shown. */
   keeper(): Obj | null
+  /** …once she is beside whoever talks to her. */
+  beside(): Obj | null
   inside(): boolean
   /** How high what stands at a cell reaches (blocks over the floor). */
   reaches(x: number, z: number): number | undefined
@@ -48,6 +54,8 @@ export function setupShopRoom(
     sill: number
     /** How Тоша keeps up with you: distance (cells) and walking speed (cells/s). */
     follow: { gap: number; speed: number }
+    /** Called from across the shop she comes at this speed (cells/s); the talk waits for her so long at the most (s). */
+    come: { speed: number; within: number }
     /** How close two bodies come, and half the room one takes by the shelves (cells). */
     body: { apart: number; radius: number }
     /** The light of its lanterns, and the pools of it over the island and the aisles. */
@@ -62,6 +70,8 @@ export function setupShopRoom(
     arrived: () => void
     /** Тоша is talking (she nods). */
     talking: () => boolean
+    /** The player has called her: her window is open. */
+    called: () => boolean
   },
 ): ShopRoom {
   const T = api.render.three
@@ -193,6 +203,11 @@ export function setupShopRoom(
   }
   // in a scene or a conversation she stays put: they set where the two stand, and the player would back off from her for ever
   const inScene = () => !!api.services.find('scenes:play')?.current.value || api.services.find('cutscene:talk')?.active
+  /** The way she comes by when called, cell by cell, and how long the talk has waited for her (s). */
+  let way: Spot[] | null = null
+  let waited = 0
+  /** She is as near to them as they keep each other company (or the talk waits for her no longer). */
+  const close = (k: Spot, p: Spot) => waited > opts.come.within || Math.hypot(p.x - k.x, p.z - k.z) <= opts.follow.gap * BESIDE
   /** How far out (z) one goes through the door; a conversation may have left the player in the doorway, which is not leaving. */
   let leaveAt = -Infinity
   api.systems.add({
@@ -221,15 +236,28 @@ export function setupShopRoom(
       }
       const keeper = tosha.obj
       for (const pl of players) {
-        // walk along: to a spot a little behind and beside the player, when they've moved off
-        const spot = followSpot(pl.transform, free, opts.follow.gap, goal)
+        // called from across the shop she comes round the counters
+        const comes = opts.called() && !inScene() && !close(keeper.position, pl.transform)
+        if (comes) {
+          way ??= wayTo(keeper.position, pl.transform, free, opts.body.apart, opts.follow.gap * BESIDE - ARRIVED)
+          waited = way ? waited + dt : Infinity
+          if (way?.[0] && Math.hypot(way[0].x + 0.5 - keeper.position.x, way[0].z + 0.5 - keeper.position.z) < opts.come.speed * dt) way.shift()
+        } else way = null
+        if (!opts.called()) waited = 0
+        const next = comes ? way?.[0] : undefined
+        if (next) {
+          goal.x = next.x + 0.5
+          goal.z = next.z + 0.5
+        }
+        // …else walks along: to a spot a little behind and beside the player, when they've moved off
+        const spot = !!next || followSpot(pl.transform, free, opts.follow.gap, goal)
         const gx = goal.x - keeper.position.x
         const gz = goal.z - keeper.position.z
         const far = Math.hypot(gx, gz)
         const near = Math.hypot(pl.transform.x - keeper.position.x, pl.transform.z - keeper.position.z)
-        const walking = spot && far > 0.15 && near > opts.follow.gap * 0.7 && !inScene()
+        const walking = spot && (!!next || far > 0.15) && near > opts.follow.gap * 0.7 && !inScene()
         if (walking) {
-          const step = Math.min(far, opts.follow.speed * dt)
+          const step = Math.min(far, (next ? opts.come.speed : opts.follow.speed) * dt)
           const nx = keeper.position.x + (gx / far) * step
           const nz = keeper.position.z + (gz / far) * step
           // around the shelves, not through them
@@ -355,6 +383,10 @@ export function setupShopRoom(
       api.interiors.enter(SHOP_ROOM, actor, entry())
     },
     keeper: () => tosha?.obj ?? null,
+    beside: () => {
+      const p = api.entities.player()?.transform
+      return tosha && p && close(tosha.obj.position, p) ? tosha.obj : null
+    },
     inside,
     reaches: (x, z) => reaches(plan(), x, z),
   }
