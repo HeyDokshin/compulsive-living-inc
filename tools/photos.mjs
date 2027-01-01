@@ -20,17 +20,20 @@ const only = arg('only')?.split(',')
 const large = arg('large')
 
 /**
- * The guests: the event they come for, when, where they stand (east and south of their place on the plaza: in the sun), what
- * they do and how far into it (seconds), and where the camera is (degrees: it looks south, at the bonfire and the trees;
- * zoom 1 is 24 blocks high; `up`: what it looks at, blocks above the ground).
+ * The guests: the event they come for, when, where they stand (east and south of their place on the plaza), what they do and
+ * how far into it (seconds), and where the camera is (degrees; they face it, so it has the sun behind it, 105° at dawn to 165°
+ * at dusk, for light wool and for a face under a brim; from 190° it sees the trees of the season; zoom 1 is 24 blocks high, of
+ * what the frame leaves in sight; `up`: what it looks at, blocks above the ground).
  * @type {Record<string, { event: string, month: number, hour: string, at: [number, number], does: string, after: number, yaw: number, pitch: number, zoom: number, up: number }>}
  */
 const GUESTS = {
-  pip: { event: 'winter_lights', month: 1, hour: '10:00', at: [0.3, 1.9], does: 'wave', after: 0.7, yaw: 192, pitch: 8, zoom: 15, up: 1.05 },
-  myata: { event: 'spring_bloom', month: 4, hour: '10:00', at: [0.1, 1], does: 'wave', after: 0.7, yaw: 195, pitch: 9, zoom: 14.5, up: 1.0 },
-  plyos: { event: 'summer_fest', month: 7, hour: '18:30', at: [0.3, 1.9], does: 'wave', after: 0.7, yaw: 192, pitch: 8, zoom: 14.5, up: 0.96 },
-  koritsa: { event: 'harvest', month: 10, hour: '10:00', at: [0.35, 1.9], does: 'wave', after: 0.7, yaw: 190, pitch: 8, zoom: 13.5, up: 1.05 },
+  pip: { event: 'winter_lights', month: 1, hour: '10:00', at: [0.3, 1.9], does: 'wave', after: 0.7, yaw: 192, pitch: 8, zoom: 14, up: 1.13 },
+  myata: { event: 'spring_bloom', month: 4, hour: '10:00', at: [0.6, 1.2], does: 'wave', after: 0.7, yaw: 125, pitch: 8, zoom: 13.8, up: 1.02 },
+  plyos: { event: 'summer_fest', month: 7, hour: '14:30', at: [0.3, 1.9], does: 'wave', after: 0.7, yaw: 130, pitch: 8, zoom: 13.8, up: 1.0 },
+  koritsa: { event: 'harvest', month: 10, hour: '10:00', at: [0.35, 1.9], does: 'wave', after: 0.7, yaw: 190, pitch: 8, zoom: 13, up: 1.13 },
 }
+/** So much of a guest's picture goes under the mouldings on every side (pixels; tools/models/photos.py): nothing but background belongs there. */
+const UNDER_FRAME = 14
 /** How finely each is kept (WebP, 0…1). */
 const FINE = { guests: 0.72, neighbours: 0.6 }
 
@@ -111,8 +114,8 @@ async function keep(id, src, size, fine) {
   console.log(`[photos] ${id}: ${bytes.length} bytes`)
 }
 
-/** @param {string} id @param {typeof GUESTS[string]} how */
-async function guest(id, { event, month, hour, at, does, after, yaw, pitch, zoom, up }) {
+/** @param {string} id @param {typeof GUESTS[string]} how @param {[number, number]} size */
+async function guest(id, { event, month, hour, at, does, after, yaw, pitch, zoom, up }, size) {
   await cmd('weather clear')
   await cmd(`time ${hour}`)
   await cmd(`seasons ${month}`)
@@ -131,7 +134,7 @@ async function guest(id, { event, month, hour, at, does, after, yaw, pitch, zoom
       Object.assign(cam.shot, { yaw, pitch, zoom, clip: 200 })
       cam.cut(true, 0.05)
     },
-    { at, yaw, pitch, zoom, up },
+    { at, yaw, pitch, zoom: zoom * (1 - (2 * UNDER_FRAME) / size[1]), up },
   )
   await settle(3000)
   return page.evaluate(
@@ -208,6 +211,6 @@ for (const { id, size } of wanted) {
   const who = name.replace('_photo', '')
   const how = GUESTS[who]
   if (!how) throw new Error(`nobody says how ${id} is taken`)
-  await keep(id, await guest(who, how), size, FINE.guests)
+  await keep(id, await guest(who, how, size), size, FINE.guests)
 }
 await browser.close()
