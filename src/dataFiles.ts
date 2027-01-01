@@ -14,10 +14,11 @@ export const configFiles = import.meta.glob<string>('/config/*.json5', {
   eager: true,
 })
 
-/** Binary assets as URLs: texture PNGs, MagicaVoxel models and skinned glTF characters. */
+/** Binary assets as URLs: texture PNGs, photos, MagicaVoxel models and skinned glTF characters. */
 export const assetFiles = {
   ...import.meta.glob<string>('/content/**/textures/**/*.png', { query: '?url', import: 'default', eager: true }),
   ...import.meta.glob<string>('/content/**/models/**/*.vox', { query: '?url', import: 'default', eager: true }),
+  ...import.meta.glob<string>('/content/**/drawings/**/*.webp', { query: '?url', import: 'default', eager: true }),
   // (never a part of the code: the build puts them at the end of the page, tools/modelBlocks.ts)
   ...import.meta.glob<string>('/content/**/models/**/*.glb', { query: '?url&no-inline', import: 'default', eager: true }),
 }

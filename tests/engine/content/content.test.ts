@@ -7,6 +7,7 @@ import { Entities } from '../../../src/engine/ecs/Entities'
 import { EventBus } from '../../../src/engine/events/EventBus'
 import { Hooks } from '../../../src/engine/events/Hooks'
 import { BlockSchema, PrefabSchema, type GameEvents, type GameHooks, type PrefabDef } from '../../../src/engine/types'
+import { DrawingSchema, type DrawingDef } from '../../../src/engine/models/drawings'
 import type { z } from 'zod'
 
 describe('blocks', () => {
@@ -32,6 +33,23 @@ describe('ContentLoader + prefabs', () => {
     loader.setFiles({ '/content/core/blocks.json5': `[{ id: 'core:sand' }]` })
     loader.reloadAll()
     expect(hub.get('blocks').ids()).toEqual(['core:sand'])
+  })
+
+  it('a file of `drawings/` is the photo of the drawing of its name; one without says so', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const hub = new RegistryHub()
+    hub.create('drawings', DrawingSchema as z.ZodType<DrawingDef>, 'engine')
+    const loader = new ContentLoader(hub)
+    const failed: string[] = []
+    loader.onError = (_, message) => failed.push(message)
+    loader.setFiles(
+      { '/content/fest/drawings.json5': `[{ id: 'fest:pip', size: [30, 40] }, { id: 'fest:sign', size: [30, 40], ink: [{ d: 'M0 0' }] }]` },
+      { '/content/fest/drawings/pip.webp': 'pip.url', '/content/fest/drawings/lost.webp': 'lost.url' },
+    )
+    loader.reloadAll()
+    expect(hub.get('drawings').get('fest:pip')).toMatchObject({ url: 'pip.url', ink: [] })
+    expect(hub.get('drawings').get('fest:sign')).not.toHaveProperty('url')
+    expect(failed).toEqual([expect.stringContaining('fest:lost')])
   })
 
   it('spawns prefabs with inheritance, overrides, hooks and validation', () => {

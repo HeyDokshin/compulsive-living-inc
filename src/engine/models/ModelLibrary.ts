@@ -86,7 +86,7 @@ export class ModelLibrary {
     private drawn?: Registry<DrawingDef>,
     private marks?: Registry<Registries['marks']>,
   ) {
-    this.atlas = new FaceAtlas(drawn)
+    this.atlas = new FaceAtlas(drawn, (load) => void this.loads.track(load))
     this.materials = new ModelMaterials(uniforms, this.fabric, this.meshModels, this.atlas)
     this.made = new MadeModels(this, this.geometries, this.materials, this.atlas)
     this.skinned = new SkinnedLibrary(uniforms, models, marks, this.loads, this.pictures)
@@ -406,6 +406,11 @@ export class ModelLibrary {
   /** Done when every model and character asked for so far has loaded (or failed to). */
   async settled(): Promise<void> {
     await Promise.all([...this.parsed.values(), this.skinned.settled()])
+  }
+
+  /** Done when the photos on things made so far have come: for a picture that is taken once. */
+  drawingsReady(): Promise<void> {
+    return this.atlas.ready()
   }
 
   /** Its size and where it is drawn from, counted from its least corner (voxels). */
