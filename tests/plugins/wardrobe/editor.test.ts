@@ -94,6 +94,7 @@ async function atelier(isNew: boolean, model: object = { ref: 'player:boy' }, ke
       page.send('change', field(name))
       await page.wait(10)
     },
+    field,
     says: () => page.body.text,
     shown: (name: string) => field(name).getAttribute('value') ?? (field(name) as unknown as { value?: string }).value,
     /** Pictures that had to be drawn while `fn` ran. */
@@ -581,6 +582,23 @@ it('the code of an outfit is copied; one that was sent is put on, a broken one c
   board.text = ''
   await w.press('Надеть')
   expect(w.says()).toContain('Сначала вставь код')
+})
+
+it('where the page is given no clipboard (over http) the code is copied as what is selected, or left selected', async () => {
+  const w = await atelier(false, { ref: 'player:boy', palette: { h: '#8fd3c0' } })
+  vi.stubGlobal('navigator', {})
+  const asked: string[] = []
+  let allowed = true
+  let selected = false
+  Object.assign(document, { execCommand: (what: string) => (asked.push(`${what} ${selected}`), allowed) })
+  await w.press('Образы')
+  await w.press('Код образа')
+  Object.assign(w.field('Твой образ одной строкой'), { select: () => void (selected = true) })
+  await w.press('Скопировать')
+  expect([asked, w.says()]).toEqual([['copy true'], expect.stringContaining('Код скопирован')])
+  allowed = false
+  await w.press('Скопировать')
+  expect(w.says()).toContain('код выделен')
 })
 
 it('is tried on in a mood, on the move and in the evening; at night there is no evening to try', async () => {

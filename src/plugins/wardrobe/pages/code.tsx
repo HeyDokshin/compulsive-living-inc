@@ -28,7 +28,8 @@ export function Code({ desk }: { desk: Desk }) {
     } catch {
       mine.current?.focus()
       mine.current?.select()
-      setSaid('byHand')
+      // (a page over http is given no clipboard; what is selected can be copied the old way)
+      setSaid(document.execCommand?.('copy') ? 'copied' : 'byHand')
     }
   }
   const put = async () => {
