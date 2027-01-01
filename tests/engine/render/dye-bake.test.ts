@@ -117,6 +117,42 @@ it('marks go into the picture with the dyes, only where there are any, and their
   expect(gone).toBe(1)
 })
 
+it('marks wait for the whole picture: on a tiny one in its place they stood in a square of its own colour', () => {
+  const { bake, drawn } = card()
+  const mark = MarkDefSchema.parse({ id: 'heart', on: 'cheek', color: '#ff0000', shape: [{ dot: [0, 0], r: [0.2, 0.2] }] })
+  const map = picture()
+  const { draw } = bake.dye(
+    new BufferGeometry(),
+    map,
+    SIZE,
+    DEF,
+    [],
+    marksOn(DEF, { marks: [{ id: 'heart' }] }, () => mark),
+  )
+  const marks = () => drawn.at(-2)!.uniforms.uMarkCount
+  expect(marks()).toBe(1)
+  map.image = { width: 64, height: 32 } as never
+  draw()
+  expect(marks()).toBe(0)
+  // (the card has the whole one again, and the page has let go of it)
+  map.image = null as never
+  map.userData.size = SIZE
+  draw()
+  expect(marks()).toBe(1)
+})
+
+it('a dyed picture is made larger or smaller where it is: whoever wears it need not know', () => {
+  const { bake, drawn } = card()
+  const { texture, draw } = bake.dye(new BufferGeometry(), picture(), SIZE, DEF, RULES)
+  let freed = 0
+  texture.addEventListener('dispose', () => void freed++)
+  draw({ width: 512, height: 256 })
+  const { into, uniforms } = drawn.at(-1)!
+  expect([into!.texture === texture, into!.width, into!.height, (uniforms.uSize as Vector2).toArray()]).toEqual([true, 512, 256, [512, 256]])
+  draw()
+  expect([drawn.at(-1)!.into!.width, freed]).toEqual([512, 0])
+})
+
 it('needs no more uniforms than every graphics card has', () => {
   const { bake, drawn } = card()
   bake.dye(new BufferGeometry(), picture(), SIZE, DEF, RULES)

@@ -415,6 +415,18 @@ export const renderConfig = z
         fabric: z.boolean().default(true),
         /** Skinned characters drawn from their lighter files (`skinned.light`), where they have one. */
         light: z.boolean().default(false),
+        /**
+         * Skinned characters: how large their pictures and their relief are in memory, a share of the sides they have in the file,
+         * while nobody looks at them closely; whoever one plays has them whole…
+         */
+        pictures: z
+          .object({
+            color: z.number().min(0.25).max(1).default(1).meta({ label: 'characters: pictures', step: 0.25 }),
+            relief: z.number().min(0.25).max(1).default(1).meta({ label: 'characters: relief', step: 0.25 }),
+            /** …and so does anybody of whom a block takes this many pixels of the screen (a talk, the atelier). */
+            wholeFrom: z.number().min(50).max(2000).default(290).meta({ label: 'characters: pictures whole from (px/block)', step: 10 }),
+          })
+          .prefault({}),
         /** Skinned characters: how far one's own build and face (`model.build`, `model.face`) go from the model's, 1 as it is made. */
         build: BuildLimitsSchema.prefault({}),
         /** Skinned characters: seconds one animation takes to blend into another… */

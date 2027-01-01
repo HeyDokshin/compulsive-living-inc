@@ -9,11 +9,11 @@ import { createSkinFace } from '../render/skinFace'
 import { skinSurface } from '../render/skinSurface'
 import { createLogger } from '../util/log'
 import type { ModelDef } from './defs'
-import { readGltf } from './gltfFile'
+import { readGltf, readPictures } from './gltfFile'
 import { HANG, addFists, armStand, palmsOf, spreadArms, trayTurn } from './hands'
 import { headroomOf } from './headroom'
 import { buildMove, movesArm, overlays, standing } from './moves'
-import { PictureSet } from './pictures'
+import { PictureSet, type Sizes } from './pictures'
 import { channelsOf, stretchedFirst } from './skinDye'
 import { furGeometry } from './skinFur'
 import { setKinds, setThin } from './skinKinds'
@@ -35,7 +35,7 @@ const HEADS = ['spine005', 'mixamorigHead', 'Head']
 export async function readTemplate(
   id: string,
   light: boolean,
-  { uniforms, models, motions }: { uniforms: SceneUniforms; models: Registry<ModelDef>; motions: Motions },
+  { uniforms, models, motions, sizes }: { uniforms: SceneUniforms; models: Registry<ModelDef>; motions: Motions; sizes: Sizes },
 ): Promise<Template> {
   const def = models.get(id)
   const file = light ? def?.skinned?.light : undefined
@@ -43,7 +43,7 @@ export async function readTemplate(
   if (!def?.skinned || !url) throw new Error(`needs \`skinned\` and a .glb \`url\`${file ? ` (of "${file}")` : ''}`)
   // (its clips are read by themselves: whoever borrows them needs no body)
   const { scene, parser } = await readGltf(url, 'body')
-  const pictures = await PictureSet.of(parser, url)
+  const pictures = await PictureSet.of(parser, url, readPictures, sizes)
   scene.updateMatrixWorld(true)
   const bounds = new Box3().setFromObject(scene)
   const size = bounds.getSize(new Vector3())

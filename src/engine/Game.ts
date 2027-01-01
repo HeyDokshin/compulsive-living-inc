@@ -6,6 +6,7 @@ import { roofs } from './render/roofs'
 import type { Scheduler } from './loop/Scheduler'
 import { t } from './i18n/i18n'
 import { Input } from './input/Input'
+import { survivesLostCard } from './render/lostCard'
 import { Renderer } from './render/Renderer'
 import { sunHour } from './render/dayCycle'
 import { liftedFloor } from './render/FootGround'
@@ -141,12 +142,7 @@ export class Game extends GameCore {
     const canvas = this.renderer.renderer.domElement
     this.input.attach(canvas)
     keepAsking(this)
-    canvas.addEventListener('webglcontextrestored', () => {
-      this.modelLibrary.pictures.readAgain()
-      // (nobody kept what the ground was drawn from)
-      this.renderer.island.reset()
-      if (this.renderer.chunks !== this.renderer.island) this.renderer.chunks.reset()
-    })
+    survivesLostCard(canvas, this.renderer, this.modelLibrary.pictures)
     // (after that: what is dyed is dyed anew of the pictures as they are then)
     this.modelLibrary.skinned.dyer = this.dyes = new DyeBake(this.renderer.renderer)
     this.modelLibrary.fabrics = new FabricTextures(this.materials)

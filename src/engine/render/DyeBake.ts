@@ -312,7 +312,10 @@ export class DyeBake implements Dyer {
     this.pictures.add(picture)
     return {
       texture,
-      draw: () => this.draw(picture),
+      draw: (size) => {
+        if (size) target.setSize(size.width, size.height)
+        this.draw(picture)
+      },
       dispose: () => {
         this.pictures.delete(picture)
         tiles?.dispose()
@@ -340,7 +343,9 @@ export class DyeBake implements Dyer {
       colorSpace: SRGBColorSpace,
     })
     tell(body.uniforms, def, rules)
-    tellMarks(body.uniforms, def, rules, marks, drawings)
+    // (on the tiny one a mark would stand in a square of colours run together: it comes with the whole one)
+    const now = (map.image ?? map.userData.size) as { width: number } | undefined
+    tellMarks(body.uniforms, def, rules, now && now.width < target.width ? [] : marks, drawings)
     body.uniforms.uMap!.value = edges.uniforms.uMap!.value = map
     for (const { uniforms } of [body, edges]) (uniforms.uSize!.value as Vector2).set(target.width, target.height)
     body.uniforms.uTiles!.value = tiles

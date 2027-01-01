@@ -59,6 +59,8 @@ export interface SkinnedLook extends BuildSpec {
   part?: (slot: string) => Object3D | undefined
   /** The character whose head it has, if this body takes that one (`headsFor`); its own without, or when it takes no such head. */
   head?: string
+  /** One of many, seen from where the camera usually is: its pictures may be smaller till that comes near (`render.characters.pictures`). */
+  passing?: boolean
 }
 
 /** …of a `model`, or of the options of `models.character`, without the things it wears. */
@@ -82,6 +84,7 @@ interface Taking {
   girth?: number
   /** Another's head comes on it. */
   cut?: boolean
+  passing?: boolean
 }
 type Skinned = NonNullable<ModelDef['skinned']>
 
@@ -249,7 +252,7 @@ export class SkinnedLibrary {
   }
 
   /** The file of a character, its pictures as they are dyed and its shape: this view's until it gives them back. */
-  private take(id: string, light: boolean, { dye, face, girth = 1, cut = false }: Taking): Taken {
+  private take(id: string, light: boolean, { dye, face, girth = 1, cut = false, passing }: Taking): Taken {
     const key = nameOf(id, light)
     const def = this.models.get(id)!.skinned!
     // (one without channels is never dyed, whatever palette comes with it)
@@ -260,6 +263,8 @@ export class SkinnedLibrary {
     const picture = rules.length || marks.length ? `${key}|${dyes}|${markKey(marks)}` : ''
     const file = this.templates.take(key, () => this.load(id, light), this.brief)
     const { coming } = file
+    // (first of all who wait for the file: it is known by then how large its pictures are to be)
+    const close = passing ? null : coming.then((t) => t?.pictures.closely())
     const dyed = picture ? this.pictures.take(picture, () => this.dyed(id, coming, def, rules, marks)) : null
     const shape = girth === 1 ? null : this.shapes.take(`${key}|${cut}|${girth}`, () => shaped(coming, girth, cut))
     return {
@@ -275,6 +280,7 @@ export class SkinnedLibrary {
         if (shape) this.shapes.giveBack(shape)
         if (dyed) this.pictures.giveBack(dyed)
         else void coming.then((t) => t?.pictures.letGo())
+        void close?.then((further) => further?.())
       },
     }
   }
@@ -287,12 +293,13 @@ export class SkinnedLibrary {
     const head = look.head && look.head !== id && this.headsFor(id).includes(look.head) ? look.head : undefined
     const build = buildOf(look, limitsOf(this.models.get(id)!.skinned!, this.limits))
     const { size, head: large, girth } = build
+    const { dye, passing } = look
     const mine = this.take(
       id,
       light,
-      head ? { dye: dyeUnder(this.models.get(head)!.skinned!, look.dye), girth, cut: true } : { dye: look.dye, face: look, girth },
+      head ? { dye: dyeUnder(this.models.get(head)!.skinned!, dye), girth, cut: true, passing } : { dye, face: look, girth, passing },
     )
-    const others = head ? this.take(head, light, { dye: look.dye, face: look }) : null
+    const others = head ? this.take(head, light, { dye, face: look, passing }) : null
     anim.letGo = () => {
       mine.giveBack()
       others?.giveBack()
@@ -376,6 +383,7 @@ export class SkinnedLibrary {
         fur.add(skin, grows, kept(coat.make(on, layers)), layers)
       }
       group.userData.skinFur = fur
+      group.userData.pictures = from ? [t.pictures, from.pictures] : [t.pictures]
       group.userData.worn = face?.uniforms.uWorn.value
       if (headBone) group.userData.head = neck(headBone)
       if (face) this.eyes.add(eyes)
@@ -416,7 +424,7 @@ export class SkinnedLibrary {
         const map = t.coats?.has(material) && (material as MeshStandardMaterial).map
         if (!map || out.has(map)) return
         const picture = dyer.dye(geometry, map, t.pictures.sizeOf(map), def, rules, marks)
-        const forget = t.pictures.dyedFrom(map, picture.draw)
+        const forget = t.pictures.dyedFrom(map, (size) => picture.draw(size))
         out.set(map, { ...picture, dispose: () => (forget(), picture.dispose()) })
       })
       return out
@@ -432,7 +440,7 @@ export class SkinnedLibrary {
   /** The character `id`; `light`: its lighter look, from the lighter file if it has one. */
   private async load(id: string, light: boolean): Promise<Template | null> {
     try {
-      const template = await readTemplate(id, light, { uniforms: this.uniforms, models: this.models, motions: this.motions })
+      const template = await readTemplate(id, light, { uniforms: this.uniforms, models: this.models, motions: this.motions, sizes: this.shown.sizes })
       this.shown.add(template.pictures)
       return template
     } catch (e) {
