@@ -1046,7 +1046,8 @@ try {
             game.ui.close()
             game.renderer.iso.cut(false, 0.05)
             __stage.run()
-            if (game.interiors.current) return game.transit.change(__stage.player(), null)
+            // (not waited for: it may be that very change that hangs)
+            if (game.interiors.current) void game.transit.change(__stage.player(), null)
           })
         }
       }
