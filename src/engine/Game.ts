@@ -3,12 +3,12 @@ import { NOTICES_VERSION } from './ui/notices'
 import { h } from 'preact'
 import { effect } from '@preact/signals'
 import { roofs } from './render/roofs'
-import type { Scheduler } from './loop/Scheduler'
+import type { SystemDef } from './loop/Scheduler'
 import { t } from './i18n/i18n'
 import { Input } from './input/Input'
 import { survivesLostCard } from './render/lostCard'
 import { Renderer } from './render/Renderer'
-import { sunHour } from './render/dayCycle'
+import { addFrameSystems } from './render/frameSystems'
 import { liftedFloor } from './render/FootGround'
 import { CameraController } from './render/CameraController'
 import { DebugPanel } from './debug/DebugPanel'
@@ -510,46 +510,14 @@ export class Game extends GameCore {
     this.input.on('debug:console', () => this.devConsole.toggle())
     this.input.on('debug:panel', () => this.config.set('engine', 'debug.showPanel', !this.engineConfig.debug.showPanel))
 
-    const add = (id: string, phase: 'input' | 'render', priority: number, run: Parameters<Scheduler['add']>[0]['run']) =>
-      this.scheduler.add({ id, phase, priority, run }, 'engine')
+    const add = (id: string, priority: number, run: SystemDef['run']) => this.scheduler.add({ id, phase: 'input', priority, run }, 'engine')
 
-    add('engine:snapshot', 'input', -1000, () => this.renderer.snapshot())
-    add('engine:gamepad', 'input', -999, (ctx) => {
+    add('engine:snapshot', -1000, () => this.renderer.snapshot())
+    add('engine:gamepad', -999, (ctx) => {
       this.input.pollGamepad()
       this.ui.padLook(this.input.look.x, this.input.look.y, ctx.dt, this.engineConfig.pad.scrollSpeed)
     })
-    add('engine:pose', 'render', -1000, (ctx) => this.renderer.pose(ctx))
-    add('engine:camera', 'render', 900, (ctx) => !this.devConsole.open && this.camera.update(ctx))
-    add('engine:cull', 'render', 950, () => this.viewCulled.cull(this.renderer.inView, this.renderer.shownIn))
-    let panelRefresh = 0
-    add('engine:render', 'render', 1000, (ctx) => {
-      this.particles.update(ctx.dt)
-      this.audio.listener.x = this.renderer.iso.target.x
-      this.audio.listener.z = this.renderer.iso.target.z
-      this.time.tick(ctx.dt, this.loop.paused)
-      // the clock lights the island; the title has its own hour (sunset)
-      this.title.tick(ctx.dt)
-      const titleHour = this.title.visible.value ? this.engineConfig.title.hour : -1
-      if (this.engineConfig.time.drivesLight) {
-        const light = this.engineConfig.light
-        const { sunrise, sunset } = this.daylight ?? light
-        light.time = titleHour >= 0 ? titleHour : sunHour(this.time.now().hour, sunrise, sunset)
-      }
-      this.readBack.settle()
-      this.renderer.render(ctx)
-      this.readBack.mark()
-      this.sessions.tick(ctx.dt, this.loop.paused)
-      if (!this.engineConfig.debug.showPanel) return
-      // Values that change by themselves (time of day) — keep the panel in sync twice a second.
-      if (this.engineConfig.light.timeSpeed > 0 && (panelRefresh += ctx.dt) > 0.5) {
-        panelRefresh = 0
-        this.panel.refresh()
-      }
-      this.panel.frame()
-      this.panel.stats.tick = this.loop.tick
-      this.panel.stats.entities = this.entities.world.entities.length
-      this.panel.stats.systems = this.scheduler.list().length
-    })
+    addFrameSystems(this, this.readBack)
   }
 
   /** Esc menu (saves, settings) and the optional FPS counter. */
