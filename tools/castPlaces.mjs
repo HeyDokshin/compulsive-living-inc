@@ -22,13 +22,13 @@ const run = ({ page }) => page.evaluate(() => /** @type {any} */ (globalThis).__
 
 /** The camera at a point, from a side; `x`, `z`: from the corner of the `room`, or places of the island. @param {Tools} at @param {object} view */
 const look = ({ page }, view) =>
-  page.evaluate((/** @type {any} */ { room, x, z, up = 0.9, yaw = 0, pitch = 20, zoom, hud = false }) => {
+  page.evaluate((/** @type {any} */ { room, x, z, up = 0.9, yaw = 0, pitch = 20, zoom, hud = false, clip = 200 }) => {
     const { game } = /** @type {any} */ (globalThis)
     const a = room ? game.interiors.area(room) : { x: 0, z: 0 }
     const cam = game.renderer.iso
     game.ui.cinema.value = !hud
     cam.shot.target.set(a.x + x, (room ? 8 : game.world.surfaceY(Math.floor(x), Math.floor(z))) + up, a.z + z)
-    Object.assign(cam.shot, { yaw, pitch, zoom, clip: 200 })
+    Object.assign(cam.shot, { yaw, pitch, zoom, clip })
     cam.cut(true, 0.05)
   }, view)
 /** @param {Tools} at */
@@ -360,7 +360,7 @@ export const PLACES = {
         ['side', 80],
         ['back', 190],
       ])) {
-        await look(at, { ...he, yaw, pitch: 12, zoom: 10 })
+        await look(at, { ...he, yaw, pitch: 12, zoom: 10, clip: 1.5 })
         await settle(800)
         await shoot(end)
       }
@@ -421,7 +421,7 @@ export const PLACES = {
     async take(at) {
       const { page, cmd, settle, shoot, tune } = /** @type {Tools & { tune: any }} */ (at)
       const before = await page.evaluate(tune, [
-        ['onboarding', 'rideSeconds', 300],
+        ['onboarding', 'rideSeconds', 60],
         ['onboarding', 'lookRound', 0],
         ['onboarding', 'shot', [0, 1].map((t) => ({ at: t, yaw: 118, pitch: -14, zoom: 3.6, focus: 1 }))],
       ])
@@ -472,23 +472,22 @@ export const PLACES = {
         ['front', 20],
         ['side', 100],
       ])) {
-        await look(at, { ...who, yaw, pitch: 12, zoom: 9 })
+        // (what stands before them is cut away)
+        await look(at, { ...who, yaw, pitch: 12, zoom: 9, clip: 1.5 })
         await settle(1200)
         await shoot(end)
       }
       await lookAway(at)
     },
   },
-  // the photos of the four guests on the tables of the house, and in the bag
+  // the photos of the four guests in a row on the grass, and in the bag
   photos: {
-    ends: ['room', 'bag'],
+    ends: ['row', 'bag'],
     async take(at) {
-      const { page, cmd, settle, shoot } = at
+      const { page, cmd, settle, setupScene, shoot, spots } = at
       const photos = ['pip', 'myata', 'plyos', 'koritsa'].map((id) => `festivals:${id}_photo_default`)
-      await cmd('time 13:00')
       for (const id of photos) await cmd(`give ${id}`)
-      await cmd('house in')
-      await settle(1200, 'house:home')
+      await setupScene({ pos: spots.stage, hour: '12:00', month: 6, zoom: 3, wait: 0 })
       await page.evaluate(() => {
         const { game, __stage } = /** @type {any} */ (globalThis)
         const p = __stage.player().transform
@@ -507,8 +506,8 @@ export const PLACES = {
         cam.cut(true, 0.05)
         p.z += 1
       })
-      await settle(2000, 'house:home')
-      await shoot('room')
+      await settle(2000)
+      await shoot('row')
       await lookAway(at)
       await page.evaluate(() => {
         const { game, __photos } = /** @type {any} */ (globalThis)
@@ -516,11 +515,9 @@ export const PLACES = {
         game.ui.cinema.value = false
         game.ui.open('items:pockets')
       })
-      await settle(3000, 'house:home')
+      await settle(3000)
       await shoot('bag', { hud: true })
       await lookAway(at)
-      await cmd('house out')
-      await settle(800)
     },
   },
   // the crown of a tree as it is shaken

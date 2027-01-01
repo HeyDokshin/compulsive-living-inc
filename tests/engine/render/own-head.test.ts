@@ -1,5 +1,5 @@
 /** Seen from its own eyes: where they are, and the head that is not drawn. */
-import { Group, Object3D } from 'three'
+import { Group, Mesh, MeshStandardMaterial, Object3D } from 'three'
 import { describe, expect, it } from 'vitest'
 import { EngineConfigSchema } from '../../../src/engine/engineConfig'
 import { HiddenHead, OwnEyes, type OwnHead } from '../../../src/engine/render/ownHead'
@@ -70,5 +70,33 @@ describe('the head not drawn', () => {
     expect([a.shown.at(-1), b.shown.at(-1)]).toEqual([true, false])
     heads.hide(null)
     expect(b.shown.at(-1)).toBe(true)
+  })
+
+  it('takes what is worn on it along: no brim before the eyes, and its shadow stays', () => {
+    const { view, bone } = figure()
+    const [hat, glass, coat] = [new MeshStandardMaterial(), new MeshStandardMaterial({ depthWrite: false }), new MeshStandardMaterial()]
+    const worn = new Mesh(undefined, [hat, glass])
+    const thing = new Group()
+    bone.add(thing)
+    view.add(new Mesh(undefined, coat))
+    const drawn = () => [hat, glass, coat].map((m) => [m.colorWrite, m.depthWrite])
+    const heads = new HiddenHead()
+    heads.hide(view)
+    // (its model is read later)
+    thing.add(worn)
+    heads.hide(view)
+    heads.hide(view)
+    expect(drawn()).toEqual([
+      [false, false],
+      [false, false],
+      [true, true],
+    ])
+    expect(worn.visible && hat.visible).toBe(true)
+    heads.hide(null)
+    expect(drawn()).toEqual([
+      [true, true],
+      [true, false],
+      [true, true],
+    ])
   })
 })
