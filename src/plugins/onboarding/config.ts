@@ -49,6 +49,10 @@ export const Config = z.object({
       foredeckHeight: z.number().default(BOAT.boat.foredeckHeight),
     })
     .prefault({}),
+  /** The rail before the bow seat: where along the boat, how high over its bottom, and how far from the middle line the hands hold it (blocks). */
+  rail: z
+    .object({ along: z.number().default(BOAT.rail.along), height: z.number().default(BOAT.rail.height), apart: z.number().default(BOAT.rail.apart) })
+    .prefault({}),
   /** How high over their feet each one's seat is when sitting (blocks): they are put that much lower than the seat (`player`: until their body has come and says it itself). */
   hips: z.object({ player: z.number().default(0.4), osya: z.number().default(BOAT.hips.osya) }).prefault({}),
   /**

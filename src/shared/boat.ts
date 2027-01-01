@@ -10,6 +10,7 @@ type Obj = InstanceType<PluginApi['render']['three']['Object3D']>
 /** What the boat goes by: a part of the config of whoever has it (their schemas say what each is; the usual ones are in `BOAT`). */
 export interface BoatSettings {
   boat: { model: string; deck: number; seat: number; draft: number; length: number; bowSeat: number; rowSeat: number; foredeck: number; foredeckHeight: number }
+  rail: { along: number; height: number; apart: number }
   oars: {
     model: string
     apart: number
@@ -48,6 +49,7 @@ export const BOAT: BoatSettings = {
     foredeck: 1.34,
     foredeckHeight: 0.75,
   },
+  rail: { along: 1.09, height: 0.8, apart: 0.17 },
   oars: {
     model: 'onboarding:oar',
     apart: 0.78,
@@ -216,6 +218,24 @@ export function setupBoat(api: PluginApi, cfg: BoatSettings, osya: () => Entity 
     t.rotY = back ? p.heading + Math.PI : p.heading
   }
   const carryOsya = (rower: Entity | undefined, p: BoatPose, level: number) => carry(rower, p, cfg.boat.rowSeat, cfg.hips.osya, level, true)
+  const rail = [1, -1].map((side) => ({ side, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 }))
+  /** Whoever sits in the bow holds on to the rail before them, with one hand or both (they wave with the other). */
+  const holdRail = (e: Entity | undefined, left: boolean, right: boolean) => {
+    const hands = e?.view && api.render.models.skinned(e.view)
+    if (!hands) return
+    boat.updateWorldMatrix(true, false)
+    for (const spot of rail) {
+      boat.localToWorld(at.set(spot.side * cfg.rail.apart, cfg.rail.height, cfg.rail.along))
+      spot.x = at.x
+      spot.y = at.y
+      spot.z = at.z
+      // (thumb to thumb)
+      spot.dx = -spot.side * Math.cos(boat.rotation.y)
+      spot.dy = 0
+      spot.dz = spot.side * Math.sin(boat.rotation.y)
+    }
+    hands.hands(left ? rail[0]! : null, right ? rail[1]! : null)
+  }
   const trail = boatWake((x, z, heading, speed) => {
     const half = cfg.boat.length / 2
     const strength = 0.85 * Math.min(1, speed / cfg.wakeFullSpeed)
@@ -240,6 +260,7 @@ export function setupBoat(api: PluginApi, cfg: BoatSettings, osya: () => Entity 
     onBoat,
     carry,
     carryOsya,
+    holdRail,
     splashes,
     pull,
     /** The waves start over (the ride begins). */
